@@ -998,6 +998,9 @@ export function App() {
   const [overviewError, setOverviewError] = useState<string | null>(null);
   // Counts overview requests still in flight, even ones whose result a tab change discarded.
   const [overviewPending, setOverviewPending] = useState(0);
+  // Each tab change is a visit; the panel stays busy until that visit's effect has run.
+  const [tabVisit, setTabVisit] = useState(0);
+  const [fetchedVisit, setFetchedVisit] = useState(0);
   const [confirmBusy, setConfirmBusy] = useState(false);
   // Only the newest request may fill the view, so a late reply cannot overwrite it.
   const latest = useRef(0);
@@ -1019,6 +1022,8 @@ export function App() {
   }, [locale, dir]);
 
   useEffect(() => {
+    // Acknowledges this visit, so the panel is busy from the click's own render until here.
+    setFetchedVisit(tabVisit);
     if (activeTab === "ask") return;
     let cancelled = false;
     setOverviewError(null);
@@ -1037,7 +1042,13 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [activeTab]);
+  }, [activeTab, tabVisit]);
+
+  function selectTab(next: WorkstationTab) {
+    if (next === activeTab) return;
+    setActiveTab(next);
+    setTabVisit((v) => v + 1);
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -1094,7 +1105,7 @@ export function App() {
     const next = nextTabForKey(current, event.key, dir);
     if (!next) return;
     event.preventDefault();
-    setActiveTab(next);
+    selectTab(next);
     tabRefs.current[next]?.focus();
   }
 
@@ -1114,10 +1125,10 @@ export function App() {
       bilingualBusy={bilingualBusy}
       overview={overview}
       overviewError={overviewError}
-      overviewPending={overviewPending > 0}
+      overviewPending={overviewPending > 0 || fetchedVisit !== tabVisit}
       confirmBusy={confirmBusy}
       onToggleLocale={() => setLocale((prev) => (prev === "en" ? "ar" : "en"))}
-      onSelectTab={setActiveTab}
+      onSelectTab={selectTab}
       onTabKeyDown={onTabKeyDown}
       onTabRef={(tab, el) => {
         tabRefs.current[tab] = el;
