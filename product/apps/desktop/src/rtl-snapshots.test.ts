@@ -381,7 +381,7 @@ function auditHtmlSemanticsAndBidi(html: string, locale: Locale, activeTab: Work
   assert.equal(selectedCount, 1);
   assert.match(
     html,
-    new RegExp(`<div id="panel-${activeTab}" role="tabpanel" aria-labelledby="tab-${activeTab}">`),
+    new RegExp(`<div id="panel-${activeTab}" role="tabpanel" aria-labelledby="tab-${activeTab}" aria-busy="false">`),
   );
 
   // 6. Every <th> in data tables carries explicit scope="col":

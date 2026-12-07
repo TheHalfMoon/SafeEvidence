@@ -428,9 +428,11 @@ export async function runAskChecks(driver) {
       "focus on cited mark during clipboard check",
     );
     await page.eval(`document.querySelector("#tab-privacy").click()`);
+    // Wait for the overview request itself to settle, not just a cached pane: a request still in flight when
+    // the app is killed below can escape the in-process IPC handler to loopback port 80 (desktop-e2e.yml).
     await waitFor(
-      () => page.eval(`!!document.querySelector("#privacy-heading")`),
-      "Privacy tab during clipboard check",
+      () => page.eval(`!!document.querySelector("#privacy-heading") && document.querySelector('[role="tabpanel"]')?.getAttribute("aria-busy") === "false"`),
+      "Privacy tab during clipboard check, with its overview request settled",
     );
     await page.eval(`document.querySelector("#tab-ask").click()`);
     await waitFor(

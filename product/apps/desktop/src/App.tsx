@@ -730,6 +730,7 @@ export type WorkstationShellProps = {
   bilingualBusy?: boolean;
   overview: WorkstationOverview | null;
   overviewError: string | null;
+  overviewPending?: boolean;
   confirmBusy?: boolean;
   onToggleLocale?: () => void;
   onSelectTab?: (tab: WorkstationTab) => void;
@@ -759,6 +760,7 @@ export function WorkstationShell({
   bilingualBusy = false,
   overview,
   overviewError,
+  overviewPending = false,
   confirmBusy = false,
   onToggleLocale,
   onSelectTab,
@@ -818,7 +820,12 @@ export function WorkstationShell({
       <main id="main-content">
         <p className="notice" role="note">{locale === "en" ? FIXTURE_NOTICE : text.fixtureNotice}</p>
 
-        <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
+        <div
+          id={`panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab}`}
+          aria-busy={overviewPending}
+        >
           {activeTab === "ask" && (
             <>
               <form onSubmit={onSubmit}>
@@ -989,6 +996,8 @@ export function App() {
   const [bilingualBusy, setBilingualBusy] = useState(false);
   const [overview, setOverview] = useState<WorkstationOverview | null>(null);
   const [overviewError, setOverviewError] = useState<string | null>(null);
+  // Counts overview requests still in flight, even ones whose result a tab change discarded.
+  const [overviewPending, setOverviewPending] = useState(0);
   const [confirmBusy, setConfirmBusy] = useState(false);
   // Only the newest request may fill the view, so a late reply cannot overwrite it.
   const latest = useRef(0);
@@ -1013,6 +1022,7 @@ export function App() {
     if (activeTab === "ask") return;
     let cancelled = false;
     setOverviewError(null);
+    setOverviewPending((n) => n + 1);
     invoke("workstation_overview")
       .then((raw) => {
         if (!cancelled) setOverview(parseWorkstationOverview(raw));
@@ -1022,7 +1032,8 @@ export function App() {
           setOverview(null);
           setOverviewError(String(error));
         }
-      });
+      })
+      .finally(() => setOverviewPending((n) => n - 1));
     return () => {
       cancelled = true;
     };
@@ -1103,6 +1114,7 @@ export function App() {
       bilingualBusy={bilingualBusy}
       overview={overview}
       overviewError={overviewError}
+      overviewPending={overviewPending > 0}
       confirmBusy={confirmBusy}
       onToggleLocale={() => setLocale((prev) => (prev === "en" ? "ar" : "en"))}
       onSelectTab={setActiveTab}
