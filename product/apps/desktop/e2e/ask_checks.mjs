@@ -249,18 +249,30 @@ export async function runAskChecks(driver) {
     assert.match(refusal, /^app\.version not allowed\. Permissions associated with this command/, refusal);
     passed("the capability refuses a real core command the page was not granted");
 
-    // Keyboard WAI-ARIA tablist navigation across Evidence, Deep Review, Packs, and Privacy panes:
+    // Keyboard WAI-ARIA tablist navigation across all 6 workspaces (Documents, Evidence, Deep Review, Analysis, Privacy):
     await page.eval(`(() => {
       const tab = document.querySelector("#tab-ask");
       tab.focus();
       tab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     })()`);
+    const documentsText = await waitFor(
+      () => page.eval(`document.activeElement?.id === "tab-documents" && document.querySelector("#documents-heading") ? document.body.innerText : ""`),
+      "the Documents pane via ArrowRight",
+    );
+    assert.match(documentsText, /pdf-glimmer-bilingual-01/);
+    assert.match(documentsText, /VERIFIED_AUTO/);
+    assert.match(documentsText, /ABSTAINED/);
+    assert.doesNotMatch(documentsText, /%|\u066A|percent|confidence/i);
+
+    await page.eval(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))`);
     const evidenceText = await waitFor(
       () => page.eval(`document.activeElement?.id === "tab-evidence" && document.querySelector("#evidence-heading") ? document.body.innerText : ""`),
       "the Evidence pane via ArrowRight",
     );
     assert.match(evidenceText, /doc-veltrix-a/);
     assert.match(evidenceText, /doc-quenzil-retracted/);
+    assert.match(evidenceText, /gdl-glimmer-2026-v2/);
+    assert.match(evidenceText, /FULL_REPRODUCTION\s*\/\s*PARTIAL_REPRODUCTION/);
     assert.doesNotMatch(evidenceText, /%|\u066A|percent|confidence/i);
 
     await page.eval(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))`);
@@ -277,21 +289,23 @@ export async function runAskChecks(driver) {
     assert.doesNotMatch(reviewText, /%|\u066A|percent|confidence/i);
 
     await page.eval(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))`);
-    const packsText = await waitFor(
-      () => page.eval(`document.activeElement?.id === "tab-packs" && document.querySelector("#packs-heading") ? document.body.innerText : ""`),
-      "the Packs pane via ArrowRight",
+    const analysisText = await waitFor(
+      () => page.eval(`document.activeElement?.id === "tab-analysis" && document.querySelector("#analysis-heading") ? document.body.innerText : ""`),
+      "the Analysis pane via ArrowRight",
     );
-    assert.match(packsText, /pack-vs1a-synthetic/);
-    assert.match(packsText, /doc-tessarine-unknown-rights \(RIGHTS_UNRESOLVED\)/);
-    assert.doesNotMatch(packsText, /%|\u066A|percent|confidence/i);
+    assert.match(analysisText, /Paule-Mandel \+ Student-t HKSJ/);
+    assert.match(analysisText, /ta18-meta-analysis-pooling/);
+    assert.doesNotMatch(analysisText, /%|\u066A|percent|confidence/i);
 
     await page.eval(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))`);
     const privacyText = await waitFor(
       () => page.eval(`document.activeElement?.id === "tab-privacy" && document.querySelector("#privacy-heading") ? document.body.innerText : ""`),
-      "the Privacy pane via ArrowRight",
+      "the Privacy & Packs pane via ArrowRight",
     );
     assert.match(privacyText, /NETWORK_LOCKED/);
     assert.match(privacyText, /SAFEVD-v1/);
+    assert.match(privacyText, /pack-vs1a-synthetic/);
+    assert.match(privacyText, /doc-tessarine-unknown-rights \(RIGHTS_UNRESOLVED\)/);
     assert.match(privacyText, /Append-only record-semantics doctor verified/);
     assert.match(privacyText, /Hostile-MIME magic-byte quarantine active/);
     assert.match(privacyText, /core_dump/);
@@ -299,7 +313,52 @@ export async function runAskChecks(driver) {
 
     await page.eval(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true }))`);
     await waitFor(() => page.eval(`document.activeElement?.id === "tab-ask" && !!document.querySelector("#question")`), "Home returning to Ask tab");
-    passed("keyboard tab navigation opens Evidence, Deep Review, Packs and Privacy panes with no percentage");
+    passed("keyboard tab navigation opens all 6 workstation panes with no percentage");
+
+    // Interactive Deep Review researcher confirmation (`confirm_review_item` native command):
+    await page.eval(`document.querySelector("#tab-review").click()`);
+    await waitFor(() => page.eval(`!!document.querySelector("#confirm-ext-orbalin-a")`), "Confirm Span button in Deep Review");
+    await page.eval(`document.querySelector("#confirm-ext-orbalin-a").click()`);
+    const confirmedReviewText = await waitFor(
+      () => page.eval(`!document.querySelector("#confirm-ext-orbalin-a") ? document.body.innerText : ""`),
+      "interactive span confirmation updating Deep Review state",
+    );
+    assert.match(confirmedReviewText, /reviewer-local-session/);
+    assert.doesNotMatch(confirmedReviewText, /%|\u066A|percent|confidence/i);
+    await page.eval(`document.querySelector("#tab-ask").click()`);
+    await waitFor(() => page.eval(`!!document.querySelector("#question")`), "returning to Ask tab after confirmation");
+    passed("interactive Deep Review researcher confirmation promotes extraction state and audit chain");
+
+    // Live vocalized Arabic hybrid research query (`bilingual_research_ask` native command) and <mark> span jump:
+    await page.eval(`document.querySelector("#bilingual-submit").click()`);
+    const bilingualOut = await waitFor(
+      () => page.eval(`document.querySelector("#bilingual-outcome-heading")?.textContent === "Answer, with caution" ? {
+        outcome: document.querySelector("#bilingual-outcome-heading")?.textContent ?? "",
+        brief: document.querySelector("#bilingual-brief")?.textContent ?? "",
+        proofLine: document.querySelector("#bilingual-proof")?.textContent ?? "",
+        citations: document.querySelectorAll("#bilingual-citations button").length,
+        body: document.body.innerText,
+      } : null`),
+      "bilingual hybrid research query answer",
+    );
+    assert.equal(bilingualOut.outcome, "Answer, with caution");
+    const biProofMatch = bilingualOut.proofLine.match(/^Just committed as proof (wp06-[0-9a-f]{64})$/);
+    assert.ok(biProofMatch, `expected new wp06 proof commit, got ${bilingualOut.proofLine}`);
+    const bilingualProofId = biProofMatch[1];
+    assert.ok(bilingualOut.brief.length > 0);
+    assert.ok(bilingualOut.citations >= 2);
+    assert.doesNotMatch(bilingualOut.body, /%|\u066A|percent|confidence/i);
+    await page.eval(`(() => {
+      const buttons = [...document.querySelectorAll("#bilingual-citations button")];
+      const arBtn = buttons.find((b) => b.textContent.includes("doc-bi-veltrix-ar")) ?? buttons[0];
+      arBtn.click();
+    })()`);
+    const arMark = await waitFor(
+      () => page.eval(`document.activeElement?.tagName === "MARK" ? document.activeElement.textContent : ""`),
+      "focus on vocalized Arabic cited span",
+    );
+    assert.ok(arMark.includes("\u062d\u064e\u0633\u0651\u064e\u0646\u064e"), `expected vocalized Arabic span, got ${arMark}`);
+    passed("bilingual hybrid research query answers in vocalized Arabic and focuses exact cited scalar span");
 
     // Live Arabic RTL toggle and RTL keyboard ArrowLeft navigation:
     await page.eval(`document.querySelector("#locale-toggle").click()`);
@@ -320,8 +379,8 @@ export async function runAskChecks(driver) {
       tab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
     })()`);
     await waitFor(
-      () => page.eval(`document.activeElement?.id === "tab-evidence" && !!document.querySelector("#evidence-heading")`),
-      "RTL ArrowLeft advancing to Evidence tab",
+      () => page.eval(`document.activeElement?.id === "tab-documents" && !!document.querySelector("#documents-heading")`),
+      "RTL ArrowLeft advancing to Documents tab",
     );
     await page.eval(`(() => {
       document.querySelector("#locale-toggle").click();
@@ -369,9 +428,11 @@ export async function runAskChecks(driver) {
       "focus on cited mark during clipboard check",
     );
     await page.eval(`document.querySelector("#tab-privacy").click()`);
+    // Wait for the overview request itself to settle, not just a cached pane: a request still in flight when
+    // the app is killed below can escape the in-process IPC handler to loopback port 80 (desktop-e2e.yml).
     await waitFor(
-      () => page.eval(`!!document.querySelector("#privacy-heading")`),
-      "Privacy tab during clipboard check",
+      () => page.eval(`!!document.querySelector("#privacy-heading") && document.querySelector('[role="tabpanel"]')?.getAttribute("aria-busy") === "false"`),
+      "Privacy tab during clipboard check, with its overview request settled",
     );
     await page.eval(`document.querySelector("#tab-ask").click()`);
     await waitFor(
@@ -396,6 +457,12 @@ export async function runAskChecks(driver) {
     assert.equal(view.proof, answered.proof);
     assert.equal(view.brief, answered.brief);
     assert.match(view.proofLine, /^Already committed as proof /);
+    await page.eval(`document.querySelector("#bilingual-submit").click()`);
+    const bilingualReplayLine = await waitFor(
+      () => page.eval(`document.querySelector("#bilingual-proof")?.textContent ?? ""`),
+      "replayed bilingual committed proof after restart",
+    );
+    assert.equal(bilingualReplayLine, `Already committed as proof ${bilingualProofId}`);
     passed("after a kill and restart, the proof is still in the store");
     page.close();
 
@@ -406,7 +473,7 @@ export async function runAskChecks(driver) {
     await driver.webViewExited?.();
     await sleep(3000);
     // Not the question: it is also the view's example text, so the bundle's own code cache holds it.
-    const markers = [answered.brief, answered.proof, span, TYPED_NONCE];
+    const markers = [answered.brief, answered.proof, span, TYPED_NONCE, bilingualOut.brief, bilingualProofId, arMark];
     const control = mkdtempSync(join(tmpdir(), "se-e2e-control-"));
     writeFileSync(join(control, "planted"), Buffer.from(span, "utf16le"));
     assert.deepEqual(scanForMarkers(control, markers).found, ["planted"], "the scan finds a UTF-16 marker");

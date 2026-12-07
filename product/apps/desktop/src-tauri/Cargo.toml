@@ -1,7 +1,7 @@
 [package]
 name = "safeevidence-desktop"
 version = "0.0.0"
-description = "SafeEvidence desktop shell: Ask view over the invented fixture"
+description = "SafeEvidence local-first bilingual 6-workspace research workstation"
 edition = "2024"
 rust-version = "1.98.1"
 license = "Apache-2.0"
@@ -20,8 +20,15 @@ e2e = []
 [dependencies]
 getrandom = { version = "=0.4.3", default-features = false }
 safeevidence-ask = { path = "../../../crates/safeevidence-ask" }
+safeevidence-assurance = { path = "../../../crates/safeevidence-assurance" }
 safeevidence-contracts = { path = "../../../crates/safeevidence-contracts" }
+safeevidence-docs = { path = "../../../crates/safeevidence-docs" }
+safeevidence-fhir = { path = "../../../crates/safeevidence-fhir" }
+safeevidence-meta = { path = "../../../crates/safeevidence-meta" }
+safeevidence-network = { path = "../../../crates/safeevidence-network" }
+safeevidence-pack = { path = "../../../crates/safeevidence-pack" }
 safeevidence-proofstore = { path = "../../../crates/safeevidence-proofstore" }
+safeevidence-review = { path = "../../../crates/safeevidence-review" }
 safeevidence-vault = { path = "../../../crates/safeevidence-vault" }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.151"

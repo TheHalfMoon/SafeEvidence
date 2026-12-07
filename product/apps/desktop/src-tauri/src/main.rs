@@ -11,6 +11,7 @@ mod ask_command;
 mod custody;
 mod navigation_policy;
 mod startup_failure;
+mod workstation_v1;
 
 #[cfg(test)]
 mod permission_tests;
@@ -29,7 +30,9 @@ fn presentation_builder<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri:
         .manage(ask_command::AskState::default())
         .invoke_handler(tauri::generate_handler![
             ask_command::ask_question,
-            ask_command::workstation_overview
+            ask_command::workstation_overview,
+            ask_command::bilingual_research_ask,
+            ask_command::confirm_review_item
         ])
 }
 

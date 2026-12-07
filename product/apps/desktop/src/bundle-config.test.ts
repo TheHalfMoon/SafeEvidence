@@ -26,7 +26,12 @@ test("this build packages nothing and adds no updater or plugin", () => {
 
 test("the main window may call the named commands and nothing else", () => {
   assert.deepEqual(capability.windows, ["main"]);
-  assert.deepEqual(capability.permissions, ["allow-ask-question", "allow-workstation-overview"]);
+  assert.deepEqual(capability.permissions, [
+    "allow-ask-question",
+    "allow-workstation-overview",
+    "allow-bilingual-research-ask",
+    "allow-confirm-review-item",
+  ]);
   assert.equal(capability.remote, undefined);
 });
 

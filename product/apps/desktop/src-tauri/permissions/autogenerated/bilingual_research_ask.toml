@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bilingual-research-ask"
+description = "Enables the bilingual_research_ask command without any pre-configured scope."
+commands.allow = ["bilingual_research_ask"]
+
+[[permission]]
+identifier = "deny-bilingual-research-ask"
+description = "Denies the bilingual_research_ask command without any pre-configured scope."
+commands.deny = ["bilingual_research_ask"]

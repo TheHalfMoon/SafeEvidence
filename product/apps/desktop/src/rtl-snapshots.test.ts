@@ -1,5 +1,5 @@
 // Deterministic LTR (en) and RTL (ar) HTML structural snapshots and WCAG 2.1 AA / WAI-ARIA semantic audits
-// across all five SafeEvidence Workstation views (TA-20, TA-22).
+// across all six SafeEvidence Workstation views (TA-20, TA-22).
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import type { AskView, Citation } from "./ask-view.ts";
 import { type Locale, type WorkstationTab, UI_TEXT, WORKSTATION_TABS } from "./i18n.ts";
-import type { WorkstationOverview } from "./workstation-types.ts";
+import type { BilingualAskView, WorkstationOverview } from "./workstation-types.ts";
 
 const desktopRoot = fileURLToPath(new URL("../", import.meta.url));
 
@@ -66,6 +66,20 @@ const answeredAskView: AskView = {
   citations: [sampleCitation],
 };
 
+const sampleBilingualView: BilingualAskView = {
+  schemaVersion: 1,
+  fixtureOnly: true,
+  detectedLanguage: "ar",
+  outcome: "ANSWER_WITH_CAUTION",
+  reason: "APPLICABILITY_UNRESOLVED",
+  hybridRrfHitCount: 2,
+  nliEntailmentVerified: true,
+  brief: arabicMarkPhrase,
+  citations: [arabicCitation],
+  proofId: "wp06-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  alreadyCommitted: false,
+};
+
 const conflictAskView: AskView = {
   schemaVersion: 1,
   fixtureOnly: true,
@@ -90,6 +104,44 @@ const conflictAskView: AskView = {
 const sampleOverview: WorkstationOverview = {
   schemaVersion: 1,
   fixtureOnly: true,
+  documents: {
+    pdfDocumentId: "pdf-glimmer-bilingual-01",
+    pdfDigestPrefix: "0011223344556677",
+    pageCount: 2,
+    pages: [
+      {
+        pageNumber: 1,
+        startScalar: 0,
+        endScalar: 70,
+        excerpt: "Page 1: Veltrixamine improved glimmer composite score by 6 points at 12 weeks.",
+      },
+      {
+        pageNumber: 2,
+        startScalar: 71,
+        endScalar: 132,
+        excerpt: arabicSampleText,
+      },
+    ],
+    activeContentQuarantined: true,
+    scannedPageAbstained: true,
+    safeOcrPolicyVersion: "safeocr-f1-rust-v1",
+    safeOcrChecks: [
+      {
+        fieldLabel: "Fasting glucose mean reduction",
+        rawValue: "5.0",
+        unitCode: "mmol/L",
+        decisionState: "VERIFIED_AUTO",
+        rationale: "Canonical decimal verified across 4 perturbations",
+      },
+      {
+        fieldLabel: "Decimal-damaged perturbation probe",
+        rawValue: "5.0 vs 50",
+        unitCode: "mmol/L",
+        decisionState: "ABSTAINED",
+        rationale: "Decimal-point loss refused fail-closed",
+      },
+    ],
+  },
   evidence: {
     corpusDescription: "Invented engineering fixture",
     totalDocuments: 2,
@@ -124,6 +176,20 @@ const sampleOverview: WorkstationOverview = {
         sourceDigestPrefix: "fedcba9876543210",
       },
     ],
+    guidelinesAndFhir: {
+      activeGuidelineIds: ["gdl-glimmer-2026-v2", "gdl-glimmer-panel-b-2026"],
+      supersededGuidelineIds: ["gdl-glimmer-2024-v1"],
+      issuerConflictCount: 1,
+      contradictionState: "MATERIAL",
+      snapshotId: "snap-vs1a-glimmer-v1",
+      snapshotDigestPrefix: "aabbccddeeff0011",
+      snapshotActiveState: "FULL_REPRODUCTION",
+      snapshotRevokedState: "PARTIAL_REPRODUCTION",
+      fhirVersion: "4.0.1",
+      fhirResourcesVerified: 3,
+      fhirLivePatientBlocked: true,
+      ucumAdmittedCount: 12,
+    },
   },
   deepReview: {
     protocolId: "proto-synthetic-01",
@@ -170,7 +236,55 @@ const sampleOverview: WorkstationOverview = {
     certaintyLevel: "MODERATE",
     certaintyStatus: "PROPOSED",
     certaintyReasons: ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"],
-    externalWorkerGate: "EXT-01: External workers remain gated on Issue #5.",
+    systematicReview: {
+      identifiedCount: 4,
+      deduplicatedCount: 3,
+      uncertainPairCount: 1,
+      screenedCount: 3,
+      includedCount: 2,
+      excludedCount: 1,
+      reviewLogDigestPrefix: "1234567890abcdef",
+      activeScreeningWss: "0.8500",
+      activeScreeningNdcg: "0.9600",
+      stoppingAdvisoryOnly: true,
+    },
+    externalWorkerGate: "V1.7 Research Scope active locally.",
+  },
+  analysis: {
+    estimatorLabel: "Paule-Mandel + Student-t HKSJ",
+    independentStudyCount: 4,
+    pooledEffectRe: "0.4120",
+    hksjIntervalLo: "0.0810",
+    hksjIntervalHi: "0.7430",
+    predictionIntervalLo: "-0.1200",
+    predictionIntervalHi: "0.9440",
+    tauSquared: "0.0150",
+    cochranQ: "4.1200",
+    heterogeneityRatioI2: "0.2718",
+    duplicateStudyRefused: true,
+    benchPacketDigestPrefix: "d783d07f357b43ce",
+    benchSplitCount: 2,
+    benchAllGatesPassed: true,
+    benchSplits: [
+      {
+        splitId: "ta09-hybrid-bilingual-rrf",
+        acceptanceRow: "TA-09",
+        languageSlice: "en+ar",
+        itemCount: 40,
+        primaryMetricKey: "hybrid_rrf_recall_at_20",
+        primaryMetricValue: "1.0000",
+        gatePassed: true,
+      },
+      {
+        splitId: "ta18-meta-analysis-pooling",
+        acceptanceRow: "TA-18",
+        languageSlice: "en",
+        itemCount: 4,
+        primaryMetricKey: "pooled_re_hksj_valid",
+        primaryMetricValue: "1.0000",
+        gatePassed: true,
+      },
+    ],
   },
   packsAndValidity: {
     validityEpoch: 1,
@@ -185,7 +299,10 @@ const sampleOverview: WorkstationOverview = {
         reason: "rights not established for pack inclusion",
       },
     ],
-    signedPackGate: "EXT-01 / EXT-05: TUF-signed pack import remains gated.",
+    signedPackStoreVerified: true,
+    antiRollbackVerified: true,
+    signedPackTrustRoot: "synthetic-pack-trust-v1",
+    signedPackGate: "V1.7 Offline Pack Store active.",
   },
   privacyAndDiagnostics: {
     networkPosture: "NETWORK_LOCKED",
@@ -201,6 +318,19 @@ const sampleOverview: WorkstationOverview = {
     webviewIncognitoDefault: true,
     outboundSurveillanceDefaultOptIn: false,
     clinicalUseAuthorized: false,
+    brokerLockedDenialVerified: true,
+    egressPreviewReceiptVerified: true,
+    osSandboxTarget: "windows_app_container_job_object",
+    osSandboxQualification: "ready_base_measured",
+    completedEngineering: true,
+    independentlyVerifiedEngineering: true,
+    aiAssistedSecurityQualification: true,
+    automatedScientificEvaluation: true,
+    researchReleaseQualification: true,
+    actualClinicalValidation: false,
+    actualRegulatoryAuthorization: false,
+    humanIndependentSecurityReview: false,
+    osCaCodeSigned: false,
   },
 };
 
@@ -251,7 +381,7 @@ function auditHtmlSemanticsAndBidi(html: string, locale: Locale, activeTab: Work
   assert.equal(selectedCount, 1);
   assert.match(
     html,
-    new RegExp(`<div id="panel-${activeTab}" role="tabpanel" aria-labelledby="tab-${activeTab}">`),
+    new RegExp(`<div id="panel-${activeTab}" role="tabpanel" aria-labelledby="tab-${activeTab}" aria-busy="false">`),
   );
 
   // 6. Every <th> in data tables carries explicit scope="col":
@@ -274,8 +404,6 @@ function auditHtmlSemanticsAndBidi(html: string, locale: Locale, activeTab: Work
 }
 
 function structuralTagSkeleton(html: string): string {
-  // Strip text nodes while keeping tag names and structural/ARIA/BiDi attributes so LTR and RTL
-  // trees can be verified structurally isomorphic apart from root dir="ltr" vs dir="rtl" and lang.
   return html
     .replace(/>[^<]*</g, "><")
     .replace(/\blang="(en|ar)"/g, 'lang="*"')
@@ -283,7 +411,7 @@ function structuralTagSkeleton(html: string): string {
     .replace(/\baria-label="[^"]*"/g, 'aria-label="*"');
 }
 
-test("WorkstationShell renders deterministic WCAG/WAI-ARIA-compliant LTR and RTL HTML across all 5 views", async () => {
+test("WorkstationShell renders deterministic WCAG/WAI-ARIA-compliant LTR and RTL HTML across all 6 views", async () => {
   const vite = await createServer({
     root: desktopRoot,
     server: { middlewareMode: true },
@@ -302,6 +430,8 @@ test("WorkstationShell renders deterministic WCAG/WAI-ARIA-compliant LTR and RTL
       view: AskView | null;
       selected: Citation | null;
       asked: string;
+      bilingualView?: BilingualAskView | null;
+      bilingualSelected?: Citation | null;
     }> = [
       { name: "ask-idle", tab: "ask", view: null, selected: null, asked: "" },
       {
@@ -319,15 +449,25 @@ test("WorkstationShell renders deterministic WCAG/WAI-ARIA-compliant LTR and RTL
         asked: "هل يساعد فلتريكسامين البالغين المصابين بمتلازمة الوميض؟",
       },
       {
+        name: "ask-bilingual-hybrid-query",
+        tab: "ask",
+        view: null,
+        selected: null,
+        asked: "",
+        bilingualView: sampleBilingualView,
+        bilingualSelected: arabicCitation,
+      },
+      {
         name: "ask-conflict",
         tab: "ask",
         view: conflictAskView,
         selected: null,
         asked: "Does orbalin help adults with ember fatigue?",
       },
+      { name: "documents", tab: "documents", view: null, selected: null, asked: "" },
       { name: "evidence", tab: "evidence", view: null, selected: null, asked: "" },
       { name: "review", tab: "review", view: null, selected: null, asked: "" },
-      { name: "packs", tab: "packs", view: null, selected: null, asked: "" },
+      { name: "analysis", tab: "analysis", view: null, selected: null, asked: "" },
       { name: "privacy", tab: "privacy", view: null, selected: null, asked: "" },
     ];
 
@@ -343,6 +483,8 @@ test("WorkstationShell renders deterministic WCAG/WAI-ARIA-compliant LTR and RTL
             failure: null,
             busy: false,
             asked: scenario.asked,
+            bilingualView: scenario.bilingualView ?? null,
+            bilingualSelected: scenario.bilingualSelected ?? null,
             overview: scenario.tab === "ask" ? null : sampleOverview,
             overviewError: null,
           }),
@@ -377,18 +519,29 @@ test("WorkstationShell renders deterministic WCAG/WAI-ARIA-compliant LTR and RTL
         assert.match(enHtmlA, /<mark tabindex="-1">Veltrixamine improved glimmer scores by 6 points<\/mark>/);
         assert.match(arHtmlA, /<mark tabindex="-1">Veltrixamine improved glimmer scores by 6 points<\/mark>/);
       }
-      if (scenario.name === "ask-answered-arabic-vocalized-span") {
+      if (scenario.name === "ask-answered-arabic-vocalized-span" || scenario.name === "ask-bilingual-hybrid-query") {
         assert.ok(enHtmlA.includes(`<mark tabindex="-1">${arabicMarkPhrase}</mark>`));
         assert.ok(arHtmlA.includes(`<mark tabindex="-1">${arabicMarkPhrase}</mark>`));
+      }
+      if (scenario.name === "documents") {
+        assert.match(enHtmlA, /pdf-glimmer-bilingual-01/);
+        assert.match(enHtmlA, /VERIFIED_AUTO/);
+        assert.match(enHtmlA, /ABSTAINED/);
       }
       if (scenario.name === "review") {
         assert.match(enHtmlA, /Opaque span-overlap audit/);
         assert.match(arHtmlA, new RegExp(UI_TEXT.ar.spanAuditLabel));
+        assert.match(enHtmlA, /confirm-ext-orbalin-a/);
+      }
+      if (scenario.name === "analysis") {
+        assert.match(enHtmlA, /Paule-Mandel \+ Student-t HKSJ/);
+        assert.match(enHtmlA, /ta18-meta-analysis-pooling/);
       }
       if (scenario.name === "privacy") {
         assert.match(enHtmlA, /Append-only record-semantics doctor verified/);
         assert.match(arHtmlA, new RegExp(UI_TEXT.ar.recordDoctorLabel));
         assert.match(arHtmlA, /<code dir="ltr">core_dump<\/code>/);
+        assert.match(enHtmlA, /pack-vs1a-synthetic/);
       }
     }
   } finally {
