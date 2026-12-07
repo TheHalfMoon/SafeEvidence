@@ -98,7 +98,7 @@ const appOutput = [];
 let app = null;
 
 await runAskChecks({
-  expectedChecks: 21,
+  expectedChecks: 23,
   keyStore: {
     name: "real DPAPI",
     check: (stored) => assert.ok(stored.includes("dpapi"), stored.join()),

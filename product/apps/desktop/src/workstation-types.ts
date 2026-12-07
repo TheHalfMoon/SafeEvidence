@@ -1,7 +1,15 @@
-// Trusted-backend projections for the Evidence, Deep Review, Packs, and Privacy panes.
+// Trusted-backend projections for the 6-workspace SafeEvidence Research Workstation
+// (Ask, Documents, Evidence, Deep Review, Analysis, and Privacy & Packs).
 // Rejects any mismatched or incomplete payload fail-closed.
 
-import { REASONS, type ExcludedItem, type Reason } from "./ask-view.ts";
+import {
+  OUTCOMES,
+  REASONS,
+  type Citation,
+  type ExcludedItem,
+  type Outcome,
+  type Reason,
+} from "./ask-view.ts";
 
 export const CERTAINTY_LEVELS = {
   VERY_LOW: "Very low",
@@ -10,6 +18,32 @@ export const CERTAINTY_LEVELS = {
   HIGH: "High",
 } as const;
 export type CertaintyKey = keyof typeof CERTAINTY_LEVELS;
+
+export type PdfPageRecord = {
+  pageNumber: number;
+  startScalar: number;
+  endScalar: number;
+  excerpt: string;
+};
+
+export type SafeOcrCheckRecord = {
+  fieldLabel: string;
+  rawValue: string;
+  unitCode: string;
+  decisionState: string;
+  rationale: string;
+};
+
+export type DocumentsPane = {
+  pdfDocumentId: string;
+  pdfDigestPrefix: string;
+  pageCount: number;
+  pages: PdfPageRecord[];
+  activeContentQuarantined: boolean;
+  scannedPageAbstained: boolean;
+  safeOcrPolicyVersion: string;
+  safeOcrChecks: SafeOcrCheckRecord[];
+};
 
 export type SourceRecord = {
   docId: string;
@@ -26,11 +60,27 @@ export type SourceRecord = {
   sourceDigestPrefix: string;
 };
 
+export type GuidelineSnapshotFhirSummary = {
+  activeGuidelineIds: string[];
+  supersededGuidelineIds: string[];
+  issuerConflictCount: number;
+  contradictionState: string;
+  snapshotId: string;
+  snapshotDigestPrefix: string;
+  snapshotActiveState: string;
+  snapshotRevokedState: string;
+  fhirVersion: string;
+  fhirResourcesVerified: number;
+  fhirLivePatientBlocked: boolean;
+  ucumAdmittedCount: number;
+};
+
 export type EvidencePane = {
   corpusDescription: string;
   totalDocuments: number;
   activeIndependentStudies: number;
   sources: SourceRecord[];
+  guidelinesAndFhir: GuidelineSnapshotFhirSummary;
 };
 
 export type ExtractionRow = {
@@ -46,6 +96,19 @@ export type ExtractionRow = {
   endScalar: number;
   workflowState: "PROPOSED" | "CONFIRMED" | "REJECTED";
   actorLabel: string;
+};
+
+export type SystematicReviewSummary = {
+  identifiedCount: number;
+  deduplicatedCount: number;
+  uncertainPairCount: number;
+  screenedCount: number;
+  includedCount: number;
+  excludedCount: number;
+  reviewLogDigestPrefix: string;
+  activeScreeningWss: string;
+  activeScreeningNdcg: string;
+  stoppingAdvisoryOnly: boolean;
 };
 
 export type DeepReviewPane = {
@@ -64,7 +127,36 @@ export type DeepReviewPane = {
   certaintyLevel: CertaintyKey;
   certaintyStatus: "PROPOSED" | "CONFIRMED";
   certaintyReasons: string[];
+  systematicReview: SystematicReviewSummary;
   externalWorkerGate: string;
+};
+
+export type BenchSplitRow = {
+  splitId: string;
+  acceptanceRow: string;
+  languageSlice: string;
+  itemCount: number;
+  primaryMetricKey: string;
+  primaryMetricValue: string;
+  gatePassed: boolean;
+};
+
+export type AnalysisPane = {
+  estimatorLabel: string;
+  independentStudyCount: number;
+  pooledEffectRe: string;
+  hksjIntervalLo: string;
+  hksjIntervalHi: string;
+  predictionIntervalLo: string;
+  predictionIntervalHi: string;
+  tauSquared: string;
+  cochranQ: string;
+  heterogeneityRatioI2: string;
+  duplicateStudyRefused: boolean;
+  benchPacketDigestPrefix: string;
+  benchSplitCount: number;
+  benchAllGatesPassed: boolean;
+  benchSplits: BenchSplitRow[];
 };
 
 export type PacksValidityPane = {
@@ -74,6 +166,9 @@ export type PacksValidityPane = {
   packDigestPrefix: string;
   admissiblePackDocIds: string[];
   excludedFromPack: ExcludedItem[];
+  signedPackStoreVerified: boolean;
+  antiRollbackVerified: boolean;
+  signedPackTrustRoot: string;
   signedPackGate: string;
 };
 
@@ -91,15 +186,38 @@ export type PrivacyDiagnosticsPane = {
   webviewIncognitoDefault: boolean;
   outboundSurveillanceDefaultOptIn: false;
   clinicalUseAuthorized: false;
+  brokerLockedDenialVerified: boolean;
+  egressPreviewReceiptVerified: boolean;
+  osSandboxTarget: string;
+  osSandboxQualification: string;
+  automatedScientificEvaluation: boolean;
+  aiAssistedSecurityQualification: boolean;
+  humanIndependentSecurityReview: false;
+  osCaCodeSigned: false;
+  actualRegulatoryAuthorization: false;
 };
 
 export type WorkstationOverview = {
   schemaVersion: 1;
   fixtureOnly: true;
+  documents: DocumentsPane;
   evidence: EvidencePane;
   deepReview: DeepReviewPane;
+  analysis: AnalysisPane;
   packsAndValidity: PacksValidityPane;
   privacyAndDiagnostics: PrivacyDiagnosticsPane;
+};
+
+export type BilingualAskView = {
+  schemaVersion: 1;
+  fixtureOnly: true;
+  detectedLanguage: "en" | "ar";
+  outcome: Outcome;
+  reason: Reason;
+  hybridRrfHitCount: number;
+  nliEntailmentVerified: boolean;
+  brief: string | null;
+  citations: Citation[];
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -108,6 +226,70 @@ const isCount = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0;
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === "string" && value.trim().length > 0;
+
+function parseCitationRecord(value: unknown): Citation {
+  if (!isRecord(value)) throw new Error("Invalid citation");
+  const { claimId, sourceId, sourceVersion, startScalar, endScalar, sourceText } = value;
+  if (
+    !isNonEmptyString(claimId) ||
+    !isNonEmptyString(sourceId) ||
+    !isNonEmptyString(sourceVersion) ||
+    !isNonEmptyString(sourceText) ||
+    !isCount(startScalar) ||
+    !isCount(endScalar) ||
+    startScalar >= endScalar ||
+    endScalar > Array.from(sourceText).length
+  ) {
+    throw new Error("Invalid citation");
+  }
+  return { claimId, sourceId, sourceVersion, startScalar, endScalar, sourceText };
+}
+
+export function parseBilingualAskView(value: unknown): BilingualAskView {
+  if (!isRecord(value) || value.schemaVersion !== 1 || value.fixtureOnly !== true) {
+    throw new Error("Unsupported bilingual ask response");
+  }
+  const {
+    detectedLanguage,
+    outcome,
+    reason,
+    hybridRrfHitCount,
+    nliEntailmentVerified,
+    brief,
+    citations,
+  } = value;
+  if (
+    (detectedLanguage !== "en" && detectedLanguage !== "ar") ||
+    typeof outcome !== "string" ||
+    !Object.hasOwn(OUTCOMES, outcome) ||
+    typeof reason !== "string" ||
+    !Object.hasOwn(REASONS, reason) ||
+    !isCount(hybridRrfHitCount) ||
+    typeof nliEntailmentVerified !== "boolean" ||
+    !Array.isArray(citations)
+  ) {
+    throw new Error("Malformed bilingual ask response");
+  }
+  const answered = outcome === "ANSWER" || outcome === "ANSWER_WITH_CAUTION";
+  if (
+    answered
+      ? !isNonEmptyString(brief) || citations.length === 0 || !nliEntailmentVerified
+      : brief !== null || citations.length !== 0
+  ) {
+    throw new Error("Bilingual answer and verification state disagree");
+  }
+  return {
+    schemaVersion: 1,
+    fixtureOnly: true,
+    detectedLanguage,
+    outcome: outcome as Outcome,
+    reason: reason as Reason,
+    hybridRrfHitCount,
+    nliEntailmentVerified,
+    brief: answered ? (brief as string) : null,
+    citations: citations.map(parseCitationRecord),
+  };
+}
 
 function parseExcluded(value: unknown): ExcludedItem {
   if (
@@ -225,14 +407,274 @@ function parseExtractionRow(value: unknown): ExtractionRow {
   };
 }
 
+function parseDocumentsPane(value: unknown): DocumentsPane {
+  if (!isRecord(value)) throw new Error("Invalid documents pane");
+  const {
+    pdfDocumentId,
+    pdfDigestPrefix,
+    pageCount,
+    pages,
+    activeContentQuarantined,
+    scannedPageAbstained,
+    safeOcrPolicyVersion,
+    safeOcrChecks,
+  } = value;
+  if (
+    !isNonEmptyString(pdfDocumentId) ||
+    !isNonEmptyString(pdfDigestPrefix) ||
+    !isCount(pageCount) ||
+    pageCount === 0 ||
+    !Array.isArray(pages) ||
+    pages.length !== pageCount ||
+    typeof activeContentQuarantined !== "boolean" ||
+    typeof scannedPageAbstained !== "boolean" ||
+    !isNonEmptyString(safeOcrPolicyVersion) ||
+    !Array.isArray(safeOcrChecks) ||
+    safeOcrChecks.length === 0
+  ) {
+    throw new Error("Invalid documents pane");
+  }
+  const parsedPages: PdfPageRecord[] = pages.map((p) => {
+    if (
+      !isRecord(p) ||
+      !isCount(p.pageNumber) ||
+      p.pageNumber === 0 ||
+      !isCount(p.startScalar) ||
+      !isCount(p.endScalar) ||
+      p.startScalar >= p.endScalar ||
+      !isNonEmptyString(p.excerpt)
+    ) {
+      throw new Error("Invalid PDF page record");
+    }
+    return {
+      pageNumber: p.pageNumber,
+      startScalar: p.startScalar,
+      endScalar: p.endScalar,
+      excerpt: p.excerpt,
+    };
+  });
+  const parsedChecks: SafeOcrCheckRecord[] = safeOcrChecks.map((c) => {
+    if (
+      !isRecord(c) ||
+      !isNonEmptyString(c.fieldLabel) ||
+      !isNonEmptyString(c.rawValue) ||
+      !isNonEmptyString(c.unitCode) ||
+      !isNonEmptyString(c.decisionState) ||
+      !isNonEmptyString(c.rationale)
+    ) {
+      throw new Error("Invalid SafeOCR check record");
+    }
+    return {
+      fieldLabel: c.fieldLabel,
+      rawValue: c.rawValue,
+      unitCode: c.unitCode,
+      decisionState: c.decisionState,
+      rationale: c.rationale,
+    };
+  });
+  return {
+    pdfDocumentId,
+    pdfDigestPrefix,
+    pageCount,
+    pages: parsedPages,
+    activeContentQuarantined,
+    scannedPageAbstained,
+    safeOcrPolicyVersion,
+    safeOcrChecks: parsedChecks,
+  };
+}
+
+function parseGuidelinesAndFhir(value: unknown): GuidelineSnapshotFhirSummary {
+  if (!isRecord(value)) throw new Error("Invalid guidelines and FHIR summary");
+  const {
+    activeGuidelineIds,
+    supersededGuidelineIds,
+    issuerConflictCount,
+    contradictionState,
+    snapshotId,
+    snapshotDigestPrefix,
+    snapshotActiveState,
+    snapshotRevokedState,
+    fhirVersion,
+    fhirResourcesVerified,
+    fhirLivePatientBlocked,
+    ucumAdmittedCount,
+  } = value;
+  if (
+    !Array.isArray(activeGuidelineIds) ||
+    activeGuidelineIds.length === 0 ||
+    !activeGuidelineIds.every(isNonEmptyString) ||
+    !Array.isArray(supersededGuidelineIds) ||
+    !supersededGuidelineIds.every(isNonEmptyString) ||
+    !isCount(issuerConflictCount) ||
+    !isNonEmptyString(contradictionState) ||
+    !isNonEmptyString(snapshotId) ||
+    !isNonEmptyString(snapshotDigestPrefix) ||
+    !isNonEmptyString(snapshotActiveState) ||
+    !isNonEmptyString(snapshotRevokedState) ||
+    !isNonEmptyString(fhirVersion) ||
+    !isCount(fhirResourcesVerified) ||
+    fhirResourcesVerified === 0 ||
+    fhirLivePatientBlocked !== true ||
+    !isCount(ucumAdmittedCount) ||
+    ucumAdmittedCount === 0
+  ) {
+    throw new Error("Invalid guidelines and FHIR summary");
+  }
+  return {
+    activeGuidelineIds,
+    supersededGuidelineIds,
+    issuerConflictCount,
+    contradictionState,
+    snapshotId,
+    snapshotDigestPrefix,
+    snapshotActiveState,
+    snapshotRevokedState,
+    fhirVersion,
+    fhirResourcesVerified,
+    fhirLivePatientBlocked,
+    ucumAdmittedCount,
+  };
+}
+
+function parseSystematicReview(value: unknown): SystematicReviewSummary {
+  if (!isRecord(value)) throw new Error("Invalid systematic review summary");
+  const {
+    identifiedCount,
+    deduplicatedCount,
+    uncertainPairCount,
+    screenedCount,
+    includedCount,
+    excludedCount,
+    reviewLogDigestPrefix,
+    activeScreeningWss,
+    activeScreeningNdcg,
+    stoppingAdvisoryOnly,
+  } = value;
+  if (
+    !isCount(identifiedCount) ||
+    !isCount(deduplicatedCount) ||
+    identifiedCount < deduplicatedCount ||
+    !isCount(uncertainPairCount) ||
+    !isCount(screenedCount) ||
+    !isCount(includedCount) ||
+    !isCount(excludedCount) ||
+    includedCount + excludedCount !== screenedCount ||
+    !isNonEmptyString(reviewLogDigestPrefix) ||
+    !isNonEmptyString(activeScreeningWss) ||
+    !isNonEmptyString(activeScreeningNdcg) ||
+    stoppingAdvisoryOnly !== true
+  ) {
+    throw new Error("Invalid systematic review summary");
+  }
+  return {
+    identifiedCount,
+    deduplicatedCount,
+    uncertainPairCount,
+    screenedCount,
+    includedCount,
+    excludedCount,
+    reviewLogDigestPrefix,
+    activeScreeningWss,
+    activeScreeningNdcg,
+    stoppingAdvisoryOnly,
+  };
+}
+
+function parseAnalysisPane(value: unknown): AnalysisPane {
+  if (!isRecord(value)) throw new Error("Invalid analysis pane");
+  const {
+    estimatorLabel,
+    independentStudyCount,
+    pooledEffectRe,
+    hksjIntervalLo,
+    hksjIntervalHi,
+    predictionIntervalLo,
+    predictionIntervalHi,
+    tauSquared,
+    cochranQ,
+    heterogeneityRatioI2,
+    duplicateStudyRefused,
+    benchPacketDigestPrefix,
+    benchSplitCount,
+    benchAllGatesPassed,
+    benchSplits,
+  } = value;
+  if (
+    !isNonEmptyString(estimatorLabel) ||
+    !isCount(independentStudyCount) ||
+    independentStudyCount < 2 ||
+    !isNonEmptyString(pooledEffectRe) ||
+    !isNonEmptyString(hksjIntervalLo) ||
+    !isNonEmptyString(hksjIntervalHi) ||
+    !isNonEmptyString(predictionIntervalLo) ||
+    !isNonEmptyString(predictionIntervalHi) ||
+    !isNonEmptyString(tauSquared) ||
+    !isNonEmptyString(cochranQ) ||
+    !isNonEmptyString(heterogeneityRatioI2) ||
+    duplicateStudyRefused !== true ||
+    !isNonEmptyString(benchPacketDigestPrefix) ||
+    !isCount(benchSplitCount) ||
+    benchSplitCount === 0 ||
+    typeof benchAllGatesPassed !== "boolean" ||
+    !Array.isArray(benchSplits) ||
+    benchSplits.length !== benchSplitCount
+  ) {
+    throw new Error("Invalid analysis pane");
+  }
+  const parsedSplits: BenchSplitRow[] = benchSplits.map((row) => {
+    if (
+      !isRecord(row) ||
+      !isNonEmptyString(row.splitId) ||
+      !isNonEmptyString(row.acceptanceRow) ||
+      !isNonEmptyString(row.languageSlice) ||
+      !isCount(row.itemCount) ||
+      !isNonEmptyString(row.primaryMetricKey) ||
+      !isNonEmptyString(row.primaryMetricValue) ||
+      typeof row.gatePassed !== "boolean"
+    ) {
+      throw new Error("Invalid bench split row");
+    }
+    return {
+      splitId: row.splitId,
+      acceptanceRow: row.acceptanceRow,
+      languageSlice: row.languageSlice,
+      itemCount: row.itemCount,
+      primaryMetricKey: row.primaryMetricKey,
+      primaryMetricValue: row.primaryMetricValue,
+      gatePassed: row.gatePassed,
+    };
+  });
+  return {
+    estimatorLabel,
+    independentStudyCount,
+    pooledEffectRe,
+    hksjIntervalLo,
+    hksjIntervalHi,
+    predictionIntervalLo,
+    predictionIntervalHi,
+    tauSquared,
+    cochranQ,
+    heterogeneityRatioI2,
+    duplicateStudyRefused,
+    benchPacketDigestPrefix,
+    benchSplitCount,
+    benchAllGatesPassed,
+    benchSplits: parsedSplits,
+  };
+}
+
 export function parseWorkstationOverview(value: unknown): WorkstationOverview {
   if (!isRecord(value) || value.schemaVersion !== 1 || value.fixtureOnly !== true) {
     throw new Error("Unsupported workstation overview");
   }
-  const { evidence, deepReview, packsAndValidity, privacyAndDiagnostics } = value;
+  const { documents, evidence, deepReview, analysis, packsAndValidity, privacyAndDiagnostics } =
+    value;
   if (
+    !isRecord(documents) ||
     !isRecord(evidence) ||
     !isRecord(deepReview) ||
+    !isRecord(analysis) ||
     !isRecord(packsAndValidity) ||
     !isRecord(privacyAndDiagnostics)
   ) {
@@ -285,6 +727,9 @@ export function parseWorkstationOverview(value: unknown): WorkstationOverview {
     !Array.isArray(packsAndValidity.admissiblePackDocIds) ||
     !packsAndValidity.admissiblePackDocIds.every(isNonEmptyString) ||
     !Array.isArray(packsAndValidity.excludedFromPack) ||
+    typeof packsAndValidity.signedPackStoreVerified !== "boolean" ||
+    typeof packsAndValidity.antiRollbackVerified !== "boolean" ||
+    !isNonEmptyString(packsAndValidity.signedPackTrustRoot) ||
     !isNonEmptyString(packsAndValidity.signedPackGate)
   ) {
     throw new Error("Invalid packs pane");
@@ -305,7 +750,16 @@ export function parseWorkstationOverview(value: unknown): WorkstationOverview {
     !privacyAndDiagnostics.openResidualRiskClasses.every(isNonEmptyString) ||
     typeof privacyAndDiagnostics.webviewIncognitoDefault !== "boolean" ||
     privacyAndDiagnostics.outboundSurveillanceDefaultOptIn !== false ||
-    privacyAndDiagnostics.clinicalUseAuthorized !== false
+    privacyAndDiagnostics.clinicalUseAuthorized !== false ||
+    typeof privacyAndDiagnostics.brokerLockedDenialVerified !== "boolean" ||
+    typeof privacyAndDiagnostics.egressPreviewReceiptVerified !== "boolean" ||
+    !isNonEmptyString(privacyAndDiagnostics.osSandboxTarget) ||
+    !isNonEmptyString(privacyAndDiagnostics.osSandboxQualification) ||
+    typeof privacyAndDiagnostics.automatedScientificEvaluation !== "boolean" ||
+    typeof privacyAndDiagnostics.aiAssistedSecurityQualification !== "boolean" ||
+    privacyAndDiagnostics.humanIndependentSecurityReview !== false ||
+    privacyAndDiagnostics.osCaCodeSigned !== false ||
+    privacyAndDiagnostics.actualRegulatoryAuthorization !== false
   ) {
     throw new Error("Invalid privacy pane");
   }
@@ -313,11 +767,13 @@ export function parseWorkstationOverview(value: unknown): WorkstationOverview {
   return {
     schemaVersion: 1,
     fixtureOnly: true,
+    documents: parseDocumentsPane(documents),
     evidence: {
       corpusDescription: evidence.corpusDescription,
       totalDocuments: evidence.totalDocuments,
       activeIndependentStudies: evidence.activeIndependentStudies,
       sources: evidence.sources.map(parseSourceRecord),
+      guidelinesAndFhir: parseGuidelinesAndFhir(evidence.guidelinesAndFhir),
     },
     deepReview: {
       protocolId: deepReview.protocolId,
@@ -335,8 +791,10 @@ export function parseWorkstationOverview(value: unknown): WorkstationOverview {
       certaintyLevel: deepReview.certaintyLevel as CertaintyKey,
       certaintyStatus: deepReview.certaintyStatus,
       certaintyReasons: deepReview.certaintyReasons,
+      systematicReview: parseSystematicReview(deepReview.systematicReview),
       externalWorkerGate: deepReview.externalWorkerGate,
     },
+    analysis: parseAnalysisPane(analysis),
     packsAndValidity: {
       validityEpoch: packsAndValidity.validityEpoch,
       rightsGrantVersion: packsAndValidity.rightsGrantVersion,
@@ -344,6 +802,9 @@ export function parseWorkstationOverview(value: unknown): WorkstationOverview {
       packDigestPrefix: packsAndValidity.packDigestPrefix,
       admissiblePackDocIds: packsAndValidity.admissiblePackDocIds,
       excludedFromPack: packsAndValidity.excludedFromPack.map(parseExcluded),
+      signedPackStoreVerified: packsAndValidity.signedPackStoreVerified,
+      antiRollbackVerified: packsAndValidity.antiRollbackVerified,
+      signedPackTrustRoot: packsAndValidity.signedPackTrustRoot,
       signedPackGate: packsAndValidity.signedPackGate,
     },
     privacyAndDiagnostics: {
@@ -360,6 +821,15 @@ export function parseWorkstationOverview(value: unknown): WorkstationOverview {
       webviewIncognitoDefault: privacyAndDiagnostics.webviewIncognitoDefault,
       outboundSurveillanceDefaultOptIn: false,
       clinicalUseAuthorized: false,
+      brokerLockedDenialVerified: privacyAndDiagnostics.brokerLockedDenialVerified,
+      egressPreviewReceiptVerified: privacyAndDiagnostics.egressPreviewReceiptVerified,
+      osSandboxTarget: privacyAndDiagnostics.osSandboxTarget,
+      osSandboxQualification: privacyAndDiagnostics.osSandboxQualification,
+      automatedScientificEvaluation: privacyAndDiagnostics.automatedScientificEvaluation,
+      aiAssistedSecurityQualification: privacyAndDiagnostics.aiAssistedSecurityQualification,
+      humanIndependentSecurityReview: false,
+      osCaCodeSigned: false,
+      actualRegulatoryAuthorization: false,
     },
   };
 }

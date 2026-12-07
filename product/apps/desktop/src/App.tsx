@@ -10,9 +10,16 @@ import {
   directionForLocale,
   nextTabForKey,
 } from "./i18n";
-import { type WorkstationOverview, parseWorkstationOverview } from "./workstation-types";
+import {
+  type BilingualAskView,
+  type WorkstationOverview,
+  parseBilingualAskView,
+  parseWorkstationOverview,
+} from "./workstation-types";
 
 const EXAMPLE = "Does veltrixamine help adults with glimmer syndrome?";
+const BILINGUAL_EXAMPLE =
+  "\u0647\u0644 \u064A\u0633\u0627\u0639\u062F \u0641\u0644\u062A\u0631\u064A\u0643\u0633\u0627\u0645\u064A\u0646 \u0627\u0644\u0628\u0627\u0644\u063A\u064A\u0646 \u0645\u0639 \u0645\u062A\u0644\u0627\u0632\u0645\u0629 \u0627\u0644\u0648\u0645\u064A\u0636\u061F";
 const FIXTURE_NOTICE = "Invented engineering fixture. Not medical information.";
 
 function FunnelTrace({ view, text }: { view: AskView; text: UiCatalogue }) {
@@ -42,7 +49,15 @@ function FunnelTrace({ view, text }: { view: AskView; text: UiCatalogue }) {
   );
 }
 
-function SourcePanel({ citation, text }: { citation: Citation; text: UiCatalogue }) {
+function SourcePanel({
+  citation,
+  text,
+  headingId = "source-heading",
+}: {
+  citation: Citation;
+  text: UiCatalogue;
+  headingId?: string;
+}) {
   const mark = useRef<HTMLElement>(null);
   useEffect(() => {
     mark.current?.focus();
@@ -50,8 +65,8 @@ function SourcePanel({ citation, text }: { citation: Citation; text: UiCatalogue
   }, [citation]);
   const [before, span, after] = spanSegments(citation.sourceText, citation.startScalar, citation.endScalar);
   return (
-    <section aria-labelledby="source-heading">
-      <h2 id="source-heading">
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId}>
         {text.sourceHeadingPrefix}
         <code dir="ltr">{citation.sourceId}</code>
         {text.versionPrefix}
@@ -66,8 +81,104 @@ function SourcePanel({ citation, text }: { citation: Citation; text: UiCatalogue
   );
 }
 
+function DocumentsSection({ overview, text }: { overview: WorkstationOverview; text: UiCatalogue }) {
+  const { documents } = overview;
+  const yn = (flag: boolean) => (flag ? text.yesValue : text.noValue);
+  return (
+    <section aria-labelledby="documents-heading">
+      <h2 id="documents-heading">{text.documentsHeading}</h2>
+      <h3>{text.pdfReaderHeading}</h3>
+      <dl className="kv-grid">
+        <div>
+          <dt>{text.pdfDocIdLabel}</dt>
+          <dd>
+            <code dir="ltr">{documents.pdfDocumentId}</code> (<code dir="ltr">{documents.pdfDigestPrefix}</code>)
+          </dd>
+        </div>
+        <div>
+          <dt>{text.pdfPagesLabel}</dt>
+          <dd className="count">{documents.pageCount}</dd>
+        </div>
+        <div>
+          <dt>{text.pdfActiveContentBlockedLabel}</dt>
+          <dd>{yn(documents.activeContentQuarantined)}</dd>
+        </div>
+        <div>
+          <dt>{text.pdfScannedAbstainLabel}</dt>
+          <dd>{yn(documents.scannedPageAbstained)}</dd>
+        </div>
+      </dl>
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{text.colPageNum}</th>
+              <th scope="col">{text.colSpan}</th>
+              <th scope="col">{text.colExcerpt}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {documents.pages.map((page) => (
+              <tr key={page.pageNumber}>
+                <td className="count">{page.pageNumber}</td>
+                <td>
+                  <code dir="ltr">
+                    {page.startScalar}..{page.endScalar}
+                  </code>
+                </td>
+                <td dir="auto">{page.excerpt}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h3>{text.safeOcrHeading}</h3>
+      <p className="gate-note" role="note">
+        {text.safeOcrPolicyLabel}: <code dir="ltr">{documents.safeOcrPolicyVersion}</code>
+      </p>
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{text.colField}</th>
+              <th scope="col">{text.colRawValue}</th>
+              <th scope="col">{text.colUnit}</th>
+              <th scope="col">{text.colDecision}</th>
+              <th scope="col">{text.colRationale}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {documents.safeOcrChecks.map((check) => (
+              <tr key={check.fieldLabel}>
+                <td>{check.fieldLabel}</td>
+                <td>
+                  <code dir="ltr">{check.rawValue}</code>
+                </td>
+                <td>
+                  <code dir="ltr">{check.unitCode}</code>
+                </td>
+                <td>
+                  <code
+                    dir="ltr"
+                    className={check.decisionState === "VERIFIED_AUTO" ? "tag-ok" : "tag-warn"}
+                  >
+                    {check.decisionState}
+                  </code>
+                </td>
+                <td>{check.rationale}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function EvidenceSection({ overview, text }: { overview: WorkstationOverview; text: UiCatalogue }) {
   const { evidence } = overview;
+  const gf = evidence.guidelinesAndFhir;
   return (
     <section aria-labelledby="evidence-heading">
       <h2 id="evidence-heading">{text.evidenceHeading}</h2>
@@ -115,12 +226,66 @@ function EvidenceSection({ overview, text }: { overview: WorkstationOverview; te
           </tbody>
         </table>
       </div>
+
+      <h3>{text.guidelinesHeading}</h3>
+      <dl className="kv-grid">
+        <div>
+          <dt>{text.activeGuidelinesLabel}</dt>
+          <dd>
+            <code dir="ltr">{gf.activeGuidelineIds.join(", ")}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{text.supersededGuidelinesLabel}</dt>
+          <dd>
+            <code dir="ltr">{gf.supersededGuidelineIds.join(", ")}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{text.issuerConflictsLabel}</dt>
+          <dd>
+            <span className="count">{gf.issuerConflictCount}</span> (
+            <code dir="ltr">{gf.contradictionState}</code>)
+          </dd>
+        </div>
+        <div>
+          <dt>{text.snapshotReproductionLabel}</dt>
+          <dd>
+            <code dir="ltr">{gf.snapshotId}</code> (<code dir="ltr">{gf.snapshotDigestPrefix}</code>):{" "}
+            <code dir="ltr">{gf.snapshotActiveState}</code> /{" "}
+            <code dir="ltr">{gf.snapshotRevokedState}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{text.fhirResearchGateLabel}</dt>
+          <dd>
+            <code dir="ltr">FHIR {gf.fhirVersion}</code> &mdash;{" "}
+            <span className="count">{gf.fhirResourcesVerified}</span> (
+            {gf.fhirLivePatientBlocked ? text.yesValue : text.noValue})
+          </dd>
+        </div>
+        <div>
+          <dt>{text.ucumSubsetLabel}</dt>
+          <dd className="count">{gf.ucumAdmittedCount}</dd>
+        </div>
+      </dl>
     </section>
   );
 }
 
-function DeepReviewSection({ overview, text }: { overview: WorkstationOverview; text: UiCatalogue }) {
+function DeepReviewSection({
+  overview,
+  text,
+  onConfirmReviewItem,
+  confirmBusy,
+}: {
+  overview: WorkstationOverview;
+  text: UiCatalogue;
+  onConfirmReviewItem?: (itemId: string) => void;
+  confirmBusy?: boolean;
+}) {
   const { deepReview } = overview;
+  const sr = deepReview.systematicReview;
   return (
     <section aria-labelledby="review-heading">
       <h2 id="review-heading">{text.reviewHeading}</h2>
@@ -155,6 +320,43 @@ function DeepReviewSection({ overview, text }: { overview: WorkstationOverview; 
         </div>
       </dl>
 
+      <h3>{text.prismaFlowHeading}</h3>
+      <dl className="kv-grid">
+        <div>
+          <dt>{text.prismaIdentifiedLabel}</dt>
+          <dd className="count">{sr.identifiedCount}</dd>
+        </div>
+        <div>
+          <dt>{text.prismaDeduplicatedLabel}</dt>
+          <dd className="count">{sr.deduplicatedCount}</dd>
+        </div>
+        <div>
+          <dt>{text.prismaScreenedLabel}</dt>
+          <dd>
+            <span className="count">{sr.screenedCount}</span> (
+            <span className="count">{sr.includedCount}</span> /{" "}
+            <span className="count">{sr.excludedCount}</span>,{" "}
+            <code dir="ltr">{sr.reviewLogDigestPrefix}</code>)
+          </dd>
+        </div>
+        <div>
+          <dt>{text.prismaUncertainPairsLabel}</dt>
+          <dd className="count">{sr.uncertainPairCount}</dd>
+        </div>
+        <div>
+          <dt>{text.activeScreeningWssLabel}</dt>
+          <dd>
+            <code dir="ltr">{sr.activeScreeningWss}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{text.activeScreeningNdcgLabel}</dt>
+          <dd>
+            <code dir="ltr">{sr.activeScreeningNdcg}</code>
+          </dd>
+        </div>
+      </dl>
+
       <h3>{text.extractionsHeading}</h3>
       <div className="table-wrap">
         <table className="data-table">
@@ -166,6 +368,7 @@ function DeepReviewSection({ overview, text }: { overview: WorkstationOverview; 
               <th scope="col">{text.colSpan}</th>
               <th scope="col">{text.colState}</th>
               <th scope="col">{text.colQuote}</th>
+              <th scope="col">{text.colAction}</th>
             </tr>
           </thead>
           <tbody>
@@ -182,6 +385,20 @@ function DeepReviewSection({ overview, text }: { overview: WorkstationOverview; 
                   (<code dir="ltr">{row.actorLabel}</code>)
                 </td>
                 <td dir="auto">{row.quoteText}</td>
+                <td>
+                  {row.workflowState === "PROPOSED" ? (
+                    <button
+                      id={`confirm-${row.extractionId}`}
+                      type="button"
+                      disabled={Boolean(confirmBusy)}
+                      onClick={() => onConfirmReviewItem?.(row.extractionId)}
+                    >
+                      {text.confirmExtractionButton}
+                    </button>
+                  ) : (
+                    <span>{text.confirmedBadge}</span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -194,6 +411,18 @@ function DeepReviewSection({ overview, text }: { overview: WorkstationOverview; 
         <strong>{text.certaintyLevels[deepReview.certaintyLevel]}</strong> (
         <code dir="ltr">{deepReview.certaintyStatus}</code>)
       </p>
+      {deepReview.certaintyStatus === "PROPOSED" && (
+        <p>
+          <button
+            id="confirm-grade-glimmer"
+            type="button"
+            disabled={Boolean(confirmBusy)}
+            onClick={() => onConfirmReviewItem?.("grade-glimmer-adults-v1")}
+          >
+            {text.confirmGradeButton}
+          </button>
+        </p>
+      )}
       <ul>
         {deepReview.certaintyReasons.map((reason) => (
           <li key={reason}>{reason}</li>
@@ -204,51 +433,122 @@ function DeepReviewSection({ overview, text }: { overview: WorkstationOverview; 
   );
 }
 
-function PacksSection({ overview, text }: { overview: WorkstationOverview; text: UiCatalogue }) {
-  const { packsAndValidity } = overview;
+function AnalysisSection({ overview, text }: { overview: WorkstationOverview; text: UiCatalogue }) {
+  const { analysis } = overview;
+  const yn = (flag: boolean) => (flag ? text.yesValue : text.noValue);
   return (
-    <section aria-labelledby="packs-heading">
-      <h2 id="packs-heading">{text.packsHeading}</h2>
+    <section aria-labelledby="analysis-heading">
+      <h2 id="analysis-heading">{text.analysisHeading}</h2>
+      <h3>{text.metaPoolingHeading}</h3>
       <dl className="kv-grid">
         <div>
-          <dt>{text.validityEpochLabel}</dt>
-          <dd className="count">{packsAndValidity.validityEpoch}</dd>
-        </div>
-        <div>
-          <dt>{text.rightsGrantLabel}</dt>
-          <dd><code dir="ltr">{packsAndValidity.rightsGrantVersion}</code></dd>
-        </div>
-        <div>
-          <dt>{text.packIdLabel}</dt>
+          <dt>{text.estimatorLabel}</dt>
           <dd>
-            <code dir="ltr">{packsAndValidity.packId}</code> (
-            <code dir="ltr">{packsAndValidity.packDigestPrefix}</code>)
+            <code dir="ltr">{analysis.estimatorLabel}</code> (<span className="count">{analysis.independentStudyCount}</span>)
           </dd>
+        </div>
+        <div>
+          <dt>{text.pooledEffectLabel}</dt>
+          <dd>
+            <code dir="ltr">{analysis.pooledEffectRe}</code> (&tau;2=<code dir="ltr">{analysis.tauSquared}</code>)
+          </dd>
+        </div>
+        <div>
+          <dt>{text.hksjIntervalLabel}</dt>
+          <dd>
+            <code dir="ltr">
+              [{analysis.hksjIntervalLo}, {analysis.hksjIntervalHi}]
+            </code>
+          </dd>
+        </div>
+        <div>
+          <dt>{text.predictionIntervalLabel}</dt>
+          <dd>
+            <code dir="ltr">
+              [{analysis.predictionIntervalLo}, {analysis.predictionIntervalHi}]
+            </code>
+          </dd>
+        </div>
+        <div>
+          <dt>{text.heterogeneityI2Label}</dt>
+          <dd>
+            <code dir="ltr">{analysis.heterogeneityRatioI2}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{text.cochranQLabel}</dt>
+          <dd>
+            <code dir="ltr">{analysis.cochranQ}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{text.duplicateStudyRefusedLabel}</dt>
+          <dd>{yn(analysis.duplicateStudyRefused)}</dd>
         </div>
       </dl>
 
-      <h3>{text.admissibleDocsHeading}</h3>
-      <ul>
-        {packsAndValidity.admissiblePackDocIds.map((docId) => (
-          <li key={docId}><code dir="ltr">{docId}</code></li>
-        ))}
-      </ul>
-
-      <h3>{text.excludedPackHeading}</h3>
-      <ul>
-        {packsAndValidity.excludedFromPack.map((item) => (
-          <li key={item.docId}>
-            <code dir="ltr">{item.docId}</code> (<code dir="ltr">{item.reasonCode}</code>): {item.reason}
-          </li>
-        ))}
-      </ul>
-      <p className="gate-note" role="note">{packsAndValidity.signedPackGate}</p>
+      <h3>{text.benchHeading}</h3>
+      <dl className="kv-grid">
+        <div>
+          <dt>{text.benchDigestLabel}</dt>
+          <dd>
+            <code dir="ltr">{analysis.benchPacketDigestPrefix}</code> (
+            <span className="count">{analysis.benchSplitCount}</span>)
+          </dd>
+        </div>
+        <div>
+          <dt>{text.benchSplitsPassedLabel}</dt>
+          <dd>{yn(analysis.benchAllGatesPassed)}</dd>
+        </div>
+      </dl>
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{text.colSplitId}</th>
+              <th scope="col">{text.colAcceptance}</th>
+              <th scope="col">{text.colLangSlice}</th>
+              <th scope="col">{text.colMetricKey}</th>
+              <th scope="col">{text.colMetricValue}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {analysis.benchSplits.map((split) => (
+              <tr key={split.splitId}>
+                <td>
+                  <code dir="ltr">{split.splitId}</code>
+                </td>
+                <td>
+                  <code dir="ltr" className={split.gatePassed ? "tag-ok" : "tag-warn"}>
+                    {split.acceptanceRow}
+                  </code>
+                </td>
+                <td>
+                  <code dir="ltr">{split.languageSlice}</code>
+                </td>
+                <td>
+                  <code dir="ltr">{split.primaryMetricKey}</code>
+                </td>
+                <td>
+                  <code dir="ltr">{split.primaryMetricValue}</code>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
 
-function PrivacySection({ overview, text }: { overview: WorkstationOverview; text: UiCatalogue }) {
-  const { privacyAndDiagnostics: p } = overview;
+function PrivacyAndPacksSection({
+  overview,
+  text,
+}: {
+  overview: WorkstationOverview;
+  text: UiCatalogue;
+}) {
+  const { packsAndValidity, privacyAndDiagnostics: p } = overview;
   const yn = (flag: boolean) => (flag ? text.yesValue : text.noValue);
   return (
     <section aria-labelledby="privacy-heading">
@@ -261,6 +561,20 @@ function PrivacySection({ overview, text }: { overview: WorkstationOverview; tex
         <div>
           <dt>{text.httpClientsLabel}</dt>
           <dd>{yn(p.coreHttpClientsPresent)}</dd>
+        </div>
+        <div>
+          <dt>{text.brokerLockedDenialLabel}</dt>
+          <dd>{yn(p.brokerLockedDenialVerified)}</dd>
+        </div>
+        <div>
+          <dt>{text.egressPreviewReceiptLabel}</dt>
+          <dd>{yn(p.egressPreviewReceiptVerified)}</dd>
+        </div>
+        <div>
+          <dt>{text.osSandboxLabel}</dt>
+          <dd>
+            <code dir="ltr">{p.osSandboxTarget}</code> (<code dir="ltr">{p.osSandboxQualification}</code>)
+          </dd>
         </div>
         <div>
           <dt>{text.vaultDomainLabel}</dt>
@@ -303,6 +617,78 @@ function PrivacySection({ overview, text }: { overview: WorkstationOverview; tex
           <dd>{yn(p.clinicalUseAuthorized)}</dd>
         </div>
       </dl>
+
+      <h3 id="packs-heading">{text.packsHeading}</h3>
+      <dl className="kv-grid">
+        <div>
+          <dt>{text.validityEpochLabel}</dt>
+          <dd className="count">{packsAndValidity.validityEpoch}</dd>
+        </div>
+        <div>
+          <dt>{text.rightsGrantLabel}</dt>
+          <dd><code dir="ltr">{packsAndValidity.rightsGrantVersion}</code></dd>
+        </div>
+        <div>
+          <dt>{text.packIdLabel}</dt>
+          <dd>
+            <code dir="ltr">{packsAndValidity.packId}</code> (
+            <code dir="ltr">{packsAndValidity.packDigestPrefix}</code>)
+          </dd>
+        </div>
+        <div>
+          <dt>{text.signedPackVerifiedLabel}</dt>
+          <dd>
+            {yn(packsAndValidity.signedPackStoreVerified)} (
+            <code dir="ltr">{packsAndValidity.signedPackTrustRoot}</code>)
+          </dd>
+        </div>
+        <div>
+          <dt>{text.antiRollbackVerifiedLabel}</dt>
+          <dd>{yn(packsAndValidity.antiRollbackVerified)}</dd>
+        </div>
+      </dl>
+
+      <h3>{text.admissibleDocsHeading}</h3>
+      <ul>
+        {packsAndValidity.admissiblePackDocIds.map((docId) => (
+          <li key={docId}><code dir="ltr">{docId}</code></li>
+        ))}
+      </ul>
+
+      <h3>{text.excludedPackHeading}</h3>
+      <ul>
+        {packsAndValidity.excludedFromPack.map((item) => (
+          <li key={item.docId}>
+            <code dir="ltr">{item.docId}</code> (<code dir="ltr">{item.reasonCode}</code>): {item.reason}
+          </li>
+        ))}
+      </ul>
+      <p className="gate-note" role="note">{packsAndValidity.signedPackGate}</p>
+
+      <h3>{text.qualificationAxesHeading}</h3>
+      <dl className="kv-grid">
+        <div>
+          <dt>{text.automatedEvalAxisLabel}</dt>
+          <dd>{yn(p.automatedScientificEvaluation)}</dd>
+        </div>
+        <div>
+          <dt>{text.aiSecurityAxisLabel}</dt>
+          <dd>{yn(p.aiAssistedSecurityQualification)}</dd>
+        </div>
+        <div>
+          <dt>{text.humanSecurityAxisLabel}</dt>
+          <dd>{yn(p.humanIndependentSecurityReview)}</dd>
+        </div>
+        <div>
+          <dt>{text.osCodeSignedAxisLabel}</dt>
+          <dd>{yn(p.osCaCodeSigned)}</dd>
+        </div>
+        <div>
+          <dt>{text.regulatoryAxisLabel}</dt>
+          <dd>{yn(p.actualRegulatoryAuthorization)}</dd>
+        </div>
+      </dl>
+
       <h3>{text.residualRiskHeading}</h3>
       <ul>
         {p.openResidualRiskClasses.map((riskClass) => (
@@ -322,8 +708,13 @@ export type WorkstationShellProps = {
   failure: string | null;
   busy: boolean;
   asked: string;
+  bilingualQuery?: string;
+  bilingualView?: BilingualAskView | null;
+  bilingualSelected?: Citation | null;
+  bilingualBusy?: boolean;
   overview: WorkstationOverview | null;
   overviewError: string | null;
+  confirmBusy?: boolean;
   onToggleLocale?: () => void;
   onSelectTab?: (tab: WorkstationTab) => void;
   onTabKeyDown?: (event: KeyboardEvent<HTMLButtonElement>, current: WorkstationTab) => void;
@@ -331,6 +722,10 @@ export type WorkstationShellProps = {
   onQuestionChange?: (value: string) => void;
   onSubmit?: (event: FormEvent) => void;
   onSelectCitation?: (citation: Citation) => void;
+  onBilingualQueryChange?: (value: string) => void;
+  onBilingualSubmit?: () => void;
+  onSelectBilingualCitation?: (citation: Citation) => void;
+  onConfirmReviewItem?: (itemId: string) => void;
 };
 
 export function WorkstationShell({
@@ -342,8 +737,13 @@ export function WorkstationShell({
   failure,
   busy,
   asked,
+  bilingualQuery = BILINGUAL_EXAMPLE,
+  bilingualView = null,
+  bilingualSelected = null,
+  bilingualBusy = false,
   overview,
   overviewError,
+  confirmBusy = false,
   onToggleLocale,
   onSelectTab,
   onTabKeyDown,
@@ -351,6 +751,10 @@ export function WorkstationShell({
   onQuestionChange,
   onSubmit,
   onSelectCitation,
+  onBilingualQueryChange,
+  onBilingualSubmit,
+  onSelectBilingualCitation,
+  onConfirmReviewItem,
 }: WorkstationShellProps) {
   const dir = directionForLocale(locale);
   const text = UI_TEXT[locale];
@@ -451,6 +855,74 @@ export function WorkstationShell({
               )}
               {selected && <SourcePanel citation={selected} text={text} />}
               {view && <FunnelTrace view={view} text={text} />}
+
+              <section aria-labelledby="bilingual-heading">
+                <h2 id="bilingual-heading">{text.bilingualSectionHeading}</h2>
+                <label htmlFor="bilingual-query">{text.bilingualQueryLabel}</label>
+                <textarea
+                  id="bilingual-query"
+                  dir="auto"
+                  rows={2}
+                  maxLength={1024}
+                  value={bilingualQuery}
+                  readOnly={bilingualBusy}
+                  onChange={(event) => onBilingualQueryChange?.(event.target.value)}
+                />
+                <button
+                  id="bilingual-submit"
+                  type="button"
+                  disabled={bilingualBusy}
+                  onClick={onBilingualSubmit}
+                >
+                  {bilingualBusy ? text.checkingButton : text.bilingualAskButton}
+                </button>
+                {bilingualView && (
+                  <div id="bilingual-result">
+                    <dl className="kv-grid">
+                      <div>
+                        <dt>{text.bilingualDetectedLangLabel}</dt>
+                        <dd><code dir="ltr">{bilingualView.detectedLanguage}</code></dd>
+                      </div>
+                      <div>
+                        <dt>{text.bilingualHybridHitsLabel}</dt>
+                        <dd className="count">{bilingualView.hybridRrfHitCount}</dd>
+                      </div>
+                      <div>
+                        <dt>{text.bilingualNliVerifiedLabel}</dt>
+                        <dd>{bilingualView.nliEntailmentVerified ? text.yesValue : text.noValue}</dd>
+                      </div>
+                    </dl>
+                    <h3 id="bilingual-outcome-heading" className={`outcome ${bilingualView.brief ? "answered" : "refused"}`}>
+                      {text.outcomes[bilingualView.outcome]}
+                    </h3>
+                    {text.reasons[bilingualView.reason] && <p>{text.reasons[bilingualView.reason]}</p>}
+                    {bilingualView.brief && (
+                      <p id="bilingual-brief" dir="auto" className="source">{bilingualView.brief}</p>
+                    )}
+                    {bilingualView.citations.length > 0 && (
+                      <ul id="bilingual-citations" className="bilingual-citations">
+                        {bilingualView.citations.map((citation) => (
+                          <li key={`${citation.claimId}-${citation.sourceId}-${citation.startScalar}`}>
+                            <button
+                              type="button"
+                              onClick={() => onSelectBilingualCitation?.(citation)}
+                            >
+                              {text.showCitedSpanPrefix}<span dir="ltr">{citation.sourceId}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {bilingualSelected && (
+                      <SourcePanel
+                        citation={bilingualSelected}
+                        text={text}
+                        headingId="bilingual-source-heading"
+                      />
+                    )}
+                  </div>
+                )}
+              </section>
             </>
           )}
 
@@ -460,10 +932,18 @@ export function WorkstationShell({
           {activeTab !== "ask" && !overview && !overviewError && (
             <p className="notice">{text.loadingOverview}</p>
           )}
+          {activeTab === "documents" && overview && <DocumentsSection overview={overview} text={text} />}
           {activeTab === "evidence" && overview && <EvidenceSection overview={overview} text={text} />}
-          {activeTab === "review" && overview && <DeepReviewSection overview={overview} text={text} />}
-          {activeTab === "packs" && overview && <PacksSection overview={overview} text={text} />}
-          {activeTab === "privacy" && overview && <PrivacySection overview={overview} text={text} />}
+          {activeTab === "review" && overview && (
+            <DeepReviewSection
+              overview={overview}
+              text={text}
+              onConfirmReviewItem={onConfirmReviewItem}
+              confirmBusy={confirmBusy}
+            />
+          )}
+          {activeTab === "analysis" && overview && <AnalysisSection overview={overview} text={text} />}
+          {activeTab === "privacy" && overview && <PrivacyAndPacksSection overview={overview} text={text} />}
         </div>
       </main>
     </div>
@@ -479,15 +959,21 @@ export function App() {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState("");
+  const [bilingualQuery, setBilingualQuery] = useState(BILINGUAL_EXAMPLE);
+  const [bilingualView, setBilingualView] = useState<BilingualAskView | null>(null);
+  const [bilingualSelected, setBilingualSelected] = useState<Citation | null>(null);
+  const [bilingualBusy, setBilingualBusy] = useState(false);
   const [overview, setOverview] = useState<WorkstationOverview | null>(null);
   const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   // Only the newest request may fill the view, so a late reply cannot overwrite it.
   const latest = useRef(0);
   const tabRefs = useRef<Record<WorkstationTab, HTMLButtonElement | null>>({
     ask: null,
+    documents: null,
     evidence: null,
     review: null,
-    packs: null,
+    analysis: null,
     privacy: null,
   });
 
@@ -524,6 +1010,8 @@ export function App() {
     setAsked(question);
     setView(null);
     setSelected(null);
+    setBilingualView(null);
+    setBilingualSelected(null);
     setFailure(null);
     try {
       const response = parseAskView(await invoke("ask_question", { question }));
@@ -532,6 +1020,35 @@ export function App() {
       if (request === latest.current) setFailure(String(error));
     } finally {
       if (request === latest.current) setBusy(false);
+    }
+  }
+
+  async function submitBilingual() {
+    setBilingualBusy(true);
+    setSelected(null);
+    setBilingualView(null);
+    setBilingualSelected(null);
+    setFailure(null);
+    try {
+      const raw = await invoke("bilingual_research_ask", { query: bilingualQuery });
+      setBilingualView(parseBilingualAskView(raw));
+    } catch (error) {
+      setFailure(String(error));
+    } finally {
+      setBilingualBusy(false);
+    }
+  }
+
+  async function confirmItem(itemId: string) {
+    setConfirmBusy(true);
+    setOverviewError(null);
+    try {
+      const raw = await invoke("confirm_review_item", { itemId });
+      setOverview(parseWorkstationOverview(raw));
+    } catch (error) {
+      setOverviewError(String(error));
+    } finally {
+      setConfirmBusy(false);
     }
   }
 
@@ -553,8 +1070,13 @@ export function App() {
       failure={failure}
       busy={busy}
       asked={asked}
+      bilingualQuery={bilingualQuery}
+      bilingualView={bilingualView}
+      bilingualSelected={bilingualSelected}
+      bilingualBusy={bilingualBusy}
       overview={overview}
       overviewError={overviewError}
+      confirmBusy={confirmBusy}
       onToggleLocale={() => setLocale((prev) => (prev === "en" ? "ar" : "en"))}
       onSelectTab={setActiveTab}
       onTabKeyDown={onTabKeyDown}
@@ -564,6 +1086,10 @@ export function App() {
       onQuestionChange={setQuestion}
       onSubmit={submit}
       onSelectCitation={setSelected}
+      onBilingualQueryChange={setBilingualQuery}
+      onBilingualSubmit={submitBilingual}
+      onSelectBilingualCitation={setBilingualSelected}
+      onConfirmReviewItem={confirmItem}
     />
   );
 }

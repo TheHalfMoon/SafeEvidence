@@ -83,10 +83,48 @@ fn the_main_local_window_can_ask() {
     .expect("overview json");
     assert_eq!(overview["schemaVersion"], 1);
     assert_eq!(overview["evidence"]["totalDocuments"], 7);
+    assert_eq!(overview["documents"]["pageCount"], 2);
+    assert_eq!(overview["analysis"]["benchSplitCount"], 12);
+    assert_eq!(overview["analysis"]["benchAllGatesPassed"], true);
     assert_eq!(
         overview["privacyAndDiagnostics"]["networkPosture"],
         "NETWORK_LOCKED"
     );
+
+    let bi = get_ipc_response(
+        &window,
+        request(
+            "bilingual_research_ask",
+            local_origin(),
+            serde_json::json!({
+                "query": "\u{0647}\u{0644} \u{064a}\u{0633}\u{0627}\u{0639}\u{062f} \u{0641}\u{0644}\u{062a}\u{0631}\u{064a}\u{0643}\u{0633}\u{0627}\u{0645}\u{064a}\u{0646} \u{0627}\u{0644}\u{0628}\u{0627}\u{0644}\u{063a}\u{064a}\u{0646} \u{0645}\u{0639} \u{0645}\u{062a}\u{0644}\u{0627}\u{0632}\u{0645}\u{0629} \u{0627}\u{0644}\u{0648}\u{0645}\u{064a}\u{0636}\u{061f}"
+            }),
+        ),
+    )
+    .expect("admitted bilingual_research_ask command")
+    .deserialize::<serde_json::Value>()
+    .expect("bilingual json");
+    assert_eq!(bi["detectedLanguage"], "ar");
+    assert_eq!(bi["outcome"], "ANSWER_WITH_CAUTION");
+    assert_eq!(bi["nliEntailmentVerified"], true);
+
+    let confirmed = get_ipc_response(
+        &window,
+        request(
+            "confirm_review_item",
+            local_origin(),
+            serde_json::json!({ "itemId": "ext-orbalin-a" }),
+        ),
+    )
+    .expect("admitted confirm_review_item command")
+    .deserialize::<serde_json::Value>()
+    .expect("confirm json");
+    assert_eq!(
+        confirmed["deepReview"]["extractions"][0]["workflowState"],
+        "CONFIRMED"
+    );
+    assert_eq!(confirmed["deepReview"]["auditEventCount"], 4);
+
     app.state::<super::ask_command::AskState>().close();
 }
 
@@ -125,6 +163,28 @@ fn remote_origins_cannot_invoke_the_admitted_command() {
             )
             .is_err()
         );
+        assert!(
+            get_ipc_response(
+                &window,
+                request(
+                    "bilingual_research_ask",
+                    origin,
+                    serde_json::json!({ "query": "test" })
+                )
+            )
+            .is_err()
+        );
+        assert!(
+            get_ipc_response(
+                &window,
+                request(
+                    "confirm_review_item",
+                    origin,
+                    serde_json::json!({ "itemId": "ext-orbalin-a" })
+                )
+            )
+            .is_err()
+        );
     }
 }
 
@@ -145,6 +205,28 @@ fn an_ungranted_window_cannot_ask() {
                 "workstation_overview",
                 local_origin(),
                 serde_json::json!({})
+            )
+        )
+        .is_err()
+    );
+    assert!(
+        get_ipc_response(
+            &window,
+            request(
+                "bilingual_research_ask",
+                local_origin(),
+                serde_json::json!({ "query": "test" })
+            )
+        )
+        .is_err()
+    );
+    assert!(
+        get_ipc_response(
+            &window,
+            request(
+                "confirm_review_item",
+                local_origin(),
+                serde_json::json!({ "itemId": "ext-orbalin-a" })
             )
         )
         .is_err()

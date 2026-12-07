@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { UI_TEXT, WORKSTATION_TABS, directionForLocale, nextTabForKey } from "./i18n.ts";
-import { parseWorkstationOverview } from "./workstation-types.ts";
+import { parseBilingualAskView, parseWorkstationOverview } from "./workstation-types.ts";
 
 function srgbChannelToLinear(channel8: number): number {
   const c = channel8 / 255;
@@ -75,20 +75,47 @@ test("English and Arabic catalogues have complete parity and zero percentages", 
 
 test("WAI-ARIA tablist keyboard roving reverses ArrowLeft and ArrowRight in RTL", () => {
   // LTR: ArrowRight moves forward, ArrowLeft wraps backward
-  assert.equal(nextTabForKey("ask", "ArrowRight", "ltr"), "evidence");
+  assert.equal(nextTabForKey("ask", "ArrowRight", "ltr"), "documents");
+  assert.equal(nextTabForKey("documents", "ArrowRight", "ltr"), "evidence");
   assert.equal(nextTabForKey("ask", "ArrowLeft", "ltr"), "privacy");
   // RTL: ArrowLeft moves forward, ArrowRight wraps backward
-  assert.equal(nextTabForKey("ask", "ArrowLeft", "rtl"), "evidence");
+  assert.equal(nextTabForKey("ask", "ArrowLeft", "rtl"), "documents");
+  assert.equal(nextTabForKey("documents", "ArrowLeft", "rtl"), "evidence");
   assert.equal(nextTabForKey("ask", "ArrowRight", "rtl"), "privacy");
   // Home and End are direction-independent
-  assert.equal(nextTabForKey("packs", "Home", "rtl"), "ask");
-  assert.equal(nextTabForKey("packs", "End", "ltr"), "privacy");
+  assert.equal(nextTabForKey("analysis", "Home", "rtl"), "ask");
+  assert.equal(nextTabForKey("analysis", "End", "ltr"), "privacy");
   assert.equal(nextTabForKey("ask", "Enter", "ltr"), null);
 });
 
 const validOverview = {
   schemaVersion: 1,
   fixtureOnly: true,
+  documents: {
+    pdfDocumentId: "pdf-glimmer-bilingual-01",
+    pdfDigestPrefix: "0011223344556677",
+    pageCount: 1,
+    pages: [
+      {
+        pageNumber: 1,
+        startScalar: 0,
+        endScalar: 42,
+        excerpt: "Page 1: Veltrixamine improved glimmer composite score.",
+      },
+    ],
+    activeContentQuarantined: true,
+    scannedPageAbstained: true,
+    safeOcrPolicyVersion: "safeocr-f1-rust-v1",
+    safeOcrChecks: [
+      {
+        fieldLabel: "Fasting glucose mean reduction",
+        rawValue: "5.0",
+        unitCode: "mmol/L",
+        decisionState: "VERIFIED_AUTO",
+        rationale: "Canonical decimal verified",
+      },
+    ],
+  },
   evidence: {
     corpusDescription: "Invented fixture",
     totalDocuments: 1,
@@ -109,6 +136,20 @@ const validOverview = {
         sourceDigestPrefix: "0123456789abcdef",
       },
     ],
+    guidelinesAndFhir: {
+      activeGuidelineIds: ["gdl-glimmer-2026-v2"],
+      supersededGuidelineIds: ["gdl-glimmer-2024-v1"],
+      issuerConflictCount: 1,
+      contradictionState: "MATERIAL",
+      snapshotId: "snap-vs1a-glimmer-v1",
+      snapshotDigestPrefix: "aabbccddeeff0011",
+      snapshotActiveState: "FULL_REPRODUCTION",
+      snapshotRevokedState: "PARTIAL_REPRODUCTION",
+      fhirVersion: "4.0.1",
+      fhirResourcesVerified: 3,
+      fhirLivePatientBlocked: true,
+      ucumAdmittedCount: 12,
+    },
   },
   deepReview: {
     protocolId: "proto-1",
@@ -141,7 +182,46 @@ const validOverview = {
     certaintyLevel: "MODERATE",
     certaintyStatus: "PROPOSED",
     certaintyReasons: ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8"],
-    externalWorkerGate: "EXT-01 gated",
+    systematicReview: {
+      identifiedCount: 4,
+      deduplicatedCount: 3,
+      uncertainPairCount: 1,
+      screenedCount: 3,
+      includedCount: 2,
+      excludedCount: 1,
+      reviewLogDigestPrefix: "1234567890abcdef",
+      activeScreeningWss: "0.8500",
+      activeScreeningNdcg: "0.9600",
+      stoppingAdvisoryOnly: true,
+    },
+    externalWorkerGate: "V1.7 Research Scope active locally",
+  },
+  analysis: {
+    estimatorLabel: "Paule-Mandel + Student-t HKSJ",
+    independentStudyCount: 4,
+    pooledEffectRe: "0.4120",
+    hksjIntervalLo: "0.0810",
+    hksjIntervalHi: "0.7430",
+    predictionIntervalLo: "-0.1200",
+    predictionIntervalHi: "0.9440",
+    tauSquared: "0.0150",
+    cochranQ: "4.1200",
+    heterogeneityRatioI2: "0.2718",
+    duplicateStudyRefused: true,
+    benchPacketDigestPrefix: "d783d07f357b43ce",
+    benchSplitCount: 1,
+    benchAllGatesPassed: true,
+    benchSplits: [
+      {
+        splitId: "ta18-meta-analysis-pooling",
+        acceptanceRow: "TA-18",
+        languageSlice: "en",
+        itemCount: 4,
+        primaryMetricKey: "pooled_re_hksj_valid",
+        primaryMetricValue: "1.0000",
+        gatePassed: true,
+      },
+    ],
   },
   packsAndValidity: {
     validityEpoch: 3,
@@ -156,7 +236,10 @@ const validOverview = {
         reason: "rights not established",
       },
     ],
-    signedPackGate: "EXT-05 gated",
+    signedPackStoreVerified: true,
+    antiRollbackVerified: true,
+    signedPackTrustRoot: "synthetic-pack-trust-v1",
+    signedPackGate: "V1.7 Offline Pack Store active",
   },
   privacyAndDiagnostics: {
     networkPosture: "NETWORK_LOCKED",
@@ -172,10 +255,19 @@ const validOverview = {
     webviewIncognitoDefault: true,
     outboundSurveillanceDefaultOptIn: false,
     clinicalUseAuthorized: false,
+    brokerLockedDenialVerified: true,
+    egressPreviewReceiptVerified: true,
+    osSandboxTarget: "windows_app_container_job_object",
+    osSandboxQualification: "ready_base_measured",
+    automatedScientificEvaluation: true,
+    aiAssistedSecurityQualification: true,
+    humanIndependentSecurityReview: false,
+    osCaCodeSigned: false,
+    actualRegulatoryAuthorization: false,
   },
 };
 
-test("parseWorkstationOverview validates strict backend contracts and rejects tampering", () => {
+test("parseWorkstationOverview and parseBilingualAskView validate strict contracts and reject tampering", () => {
   assert.deepEqual(parseWorkstationOverview(validOverview), validOverview);
   for (const invalid of [
     null,
@@ -184,14 +276,44 @@ test("parseWorkstationOverview validates strict backend contracts and rejects ta
     { ...validOverview, fixtureOnly: false },
     { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, clinicalUseAuthorized: true } },
     { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, privateDataReady: true } },
+    { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, humanIndependentSecurityReview: true } },
+    { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, osCaCodeSigned: true } },
+    { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, actualRegulatoryAuthorization: true } },
     { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, openResidualRiskClasses: [] } },
     { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, networkPosture: "OPEN" } },
     { ...validOverview, deepReview: { ...validOverview.deepReview, spanAuditSpanCount: 0 } },
     { ...validOverview, deepReview: { ...validOverview.deepReview, offsetProjectionFormatsVerified: 0 } },
     { ...validOverview, deepReview: { ...validOverview.deepReview, certaintyReasons: ["only-one"] } },
     { ...validOverview, deepReview: { ...validOverview.deepReview, certaintyLevel: "UNKNOWN" } },
+    { ...validOverview, deepReview: { ...validOverview.deepReview, systematicReview: { ...validOverview.deepReview.systematicReview, stoppingAdvisoryOnly: false } } },
+    { ...validOverview, analysis: { ...validOverview.analysis, duplicateStudyRefused: false } },
     { ...validOverview, evidence: { ...validOverview.evidence, totalDocuments: 2 } },
+    { ...validOverview, evidence: { ...validOverview.evidence, guidelinesAndFhir: { ...validOverview.evidence.guidelinesAndFhir, fhirLivePatientBlocked: false } } },
   ]) {
     assert.throws(() => parseWorkstationOverview(invalid));
   }
+
+  const validBi = {
+    schemaVersion: 1,
+    fixtureOnly: true,
+    detectedLanguage: "ar",
+    outcome: "ANSWER_WITH_CAUTION",
+    reason: "APPLICABILITY_UNRESOLVED",
+    hybridRrfHitCount: 2,
+    nliEntailmentVerified: true,
+    brief: "Synthetic brief",
+    citations: [
+      {
+        claimId: "c1",
+        sourceId: "doc-bi-veltrix-ar",
+        sourceVersion: "1",
+        startScalar: 0,
+        endScalar: 4,
+        sourceText: "abcd",
+      },
+    ],
+  };
+  assert.deepEqual(parseBilingualAskView(validBi), validBi);
+  assert.throws(() => parseBilingualAskView({ ...validBi, nliEntailmentVerified: false }));
+  assert.throws(() => parseBilingualAskView({ ...validBi, outcome: "ABSTAIN" }));
 });

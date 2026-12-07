@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-confirm-review-item"
+description = "Enables the confirm_review_item command without any pre-configured scope."
+commands.allow = ["confirm_review_item"]
+
+[[permission]]
+identifier = "deny-confirm-review-item"
+description = "Denies the confirm_review_item command without any pre-configured scope."
+commands.deny = ["confirm_review_item"]
