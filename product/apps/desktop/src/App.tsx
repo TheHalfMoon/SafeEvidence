@@ -668,12 +668,32 @@ function PrivacyAndPacksSection({
       <h3>{text.qualificationAxesHeading}</h3>
       <dl className="kv-grid">
         <div>
-          <dt>{text.automatedEvalAxisLabel}</dt>
-          <dd>{yn(p.automatedScientificEvaluation)}</dd>
+          <dt>{text.completedEngineeringAxisLabel}</dt>
+          <dd>{yn(p.completedEngineering)}</dd>
+        </div>
+        <div>
+          <dt>{text.independentlyVerifiedAxisLabel}</dt>
+          <dd>{yn(p.independentlyVerifiedEngineering)}</dd>
         </div>
         <div>
           <dt>{text.aiSecurityAxisLabel}</dt>
           <dd>{yn(p.aiAssistedSecurityQualification)}</dd>
+        </div>
+        <div>
+          <dt>{text.automatedEvalAxisLabel}</dt>
+          <dd>{yn(p.automatedScientificEvaluation)}</dd>
+        </div>
+        <div>
+          <dt>{text.researchReleaseAxisLabel}</dt>
+          <dd>{yn(p.researchReleaseQualification)}</dd>
+        </div>
+        <div>
+          <dt>{text.clinicalValidationAxisLabel}</dt>
+          <dd>{yn(p.actualClinicalValidation)}</dd>
+        </div>
+        <div>
+          <dt>{text.regulatoryAxisLabel}</dt>
+          <dd>{yn(p.actualRegulatoryAuthorization)}</dd>
         </div>
         <div>
           <dt>{text.humanSecurityAxisLabel}</dt>
@@ -682,10 +702,6 @@ function PrivacyAndPacksSection({
         <div>
           <dt>{text.osCodeSignedAxisLabel}</dt>
           <dd>{yn(p.osCaCodeSigned)}</dd>
-        </div>
-        <div>
-          <dt>{text.regulatoryAxisLabel}</dt>
-          <dd>{yn(p.actualRegulatoryAuthorization)}</dd>
         </div>
       </dl>
 
@@ -876,52 +892,60 @@ export function WorkstationShell({
                 >
                   {bilingualBusy ? text.checkingButton : text.bilingualAskButton}
                 </button>
-                {bilingualView && (
-                  <div id="bilingual-result">
-                    <dl className="kv-grid">
-                      <div>
-                        <dt>{text.bilingualDetectedLangLabel}</dt>
-                        <dd><code dir="ltr">{bilingualView.detectedLanguage}</code></dd>
-                      </div>
-                      <div>
-                        <dt>{text.bilingualHybridHitsLabel}</dt>
-                        <dd className="count">{bilingualView.hybridRrfHitCount}</dd>
-                      </div>
-                      <div>
-                        <dt>{text.bilingualNliVerifiedLabel}</dt>
-                        <dd>{bilingualView.nliEntailmentVerified ? text.yesValue : text.noValue}</dd>
-                      </div>
-                    </dl>
-                    <h3 id="bilingual-outcome-heading" className={`outcome ${bilingualView.brief ? "answered" : "refused"}`}>
-                      {text.outcomes[bilingualView.outcome]}
-                    </h3>
-                    {text.reasons[bilingualView.reason] && <p>{text.reasons[bilingualView.reason]}</p>}
-                    {bilingualView.brief && (
-                      <p id="bilingual-brief" dir="auto" className="source">{bilingualView.brief}</p>
-                    )}
-                    {bilingualView.citations.length > 0 && (
-                      <ul id="bilingual-citations" className="bilingual-citations">
-                        {bilingualView.citations.map((citation) => (
-                          <li key={`${citation.claimId}-${citation.sourceId}-${citation.startScalar}`}>
-                            <button
-                              type="button"
-                              onClick={() => onSelectBilingualCitation?.(citation)}
-                            >
-                              {text.showCitedSpanPrefix}<span dir="ltr">{citation.sourceId}</span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {bilingualSelected && (
-                      <SourcePanel
-                        citation={bilingualSelected}
-                        text={text}
-                        headingId="bilingual-source-heading"
-                      />
-                    )}
-                  </div>
-                )}
+                <div aria-live="polite">
+                  {bilingualView && (
+                    <div id="bilingual-result">
+                      <dl className="kv-grid">
+                        <div>
+                          <dt>{text.bilingualDetectedLangLabel}</dt>
+                          <dd><code dir="ltr">{bilingualView.detectedLanguage}</code></dd>
+                        </div>
+                        <div>
+                          <dt>{text.bilingualHybridHitsLabel}</dt>
+                          <dd className="count">{bilingualView.hybridRrfHitCount}</dd>
+                        </div>
+                        <div>
+                          <dt>{text.bilingualNliVerifiedLabel}</dt>
+                          <dd>{bilingualView.nliEntailmentVerified ? text.yesValue : text.noValue}</dd>
+                        </div>
+                      </dl>
+                      <h3 id="bilingual-outcome-heading" className={`outcome ${bilingualView.brief ? "answered" : "refused"}`}>
+                        {text.outcomes[bilingualView.outcome]}
+                      </h3>
+                      {text.reasons[bilingualView.reason] && <p>{text.reasons[bilingualView.reason]}</p>}
+                      {bilingualView.brief && (
+                        <p id="bilingual-brief" dir="auto" className="source">{bilingualView.brief}</p>
+                      )}
+                      {bilingualView.proofId && (
+                        <p id="bilingual-proof" className="proof">
+                          {bilingualView.alreadyCommitted ? text.alreadyCommitted : text.justCommitted}{" "}
+                          <code dir="ltr">{bilingualView.proofId}</code>
+                        </p>
+                      )}
+                      {bilingualView.citations.length > 0 && (
+                        <ul id="bilingual-citations" className="bilingual-citations">
+                          {bilingualView.citations.map((citation) => (
+                            <li key={`${citation.claimId}-${citation.sourceId}-${citation.startScalar}`}>
+                              <button
+                                type="button"
+                                onClick={() => onSelectBilingualCitation?.(citation)}
+                              >
+                                {text.showCitedSpanPrefix}<span dir="ltr">{citation.sourceId}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {bilingualSelected && (
+                        <SourcePanel
+                          citation={bilingualSelected}
+                          text={text}
+                          headingId="bilingual-source-heading"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
               </section>
             </>
           )}
@@ -968,6 +992,7 @@ export function App() {
   const [confirmBusy, setConfirmBusy] = useState(false);
   // Only the newest request may fill the view, so a late reply cannot overwrite it.
   const latest = useRef(0);
+  const confirmLatest = useRef(0);
   const tabRefs = useRef<Record<WorkstationTab, HTMLButtonElement | null>>({
     ask: null,
     documents: null,
@@ -1024,6 +1049,7 @@ export function App() {
   }
 
   async function submitBilingual() {
+    const request = ++latest.current;
     setBilingualBusy(true);
     setSelected(null);
     setBilingualView(null);
@@ -1031,24 +1057,25 @@ export function App() {
     setFailure(null);
     try {
       const raw = await invoke("bilingual_research_ask", { query: bilingualQuery });
-      setBilingualView(parseBilingualAskView(raw));
+      if (request === latest.current) setBilingualView(parseBilingualAskView(raw));
     } catch (error) {
-      setFailure(String(error));
+      if (request === latest.current) setFailure(String(error));
     } finally {
-      setBilingualBusy(false);
+      if (request === latest.current) setBilingualBusy(false);
     }
   }
 
   async function confirmItem(itemId: string) {
+    const request = ++confirmLatest.current;
     setConfirmBusy(true);
     setOverviewError(null);
     try {
       const raw = await invoke("confirm_review_item", { itemId });
-      setOverview(parseWorkstationOverview(raw));
+      if (request === confirmLatest.current) setOverview(parseWorkstationOverview(raw));
     } catch (error) {
-      setOverviewError(String(error));
+      if (request === confirmLatest.current) setOverviewError(String(error));
     } finally {
-      setConfirmBusy(false);
+      if (request === confirmLatest.current) setConfirmBusy(false);
     }
   }
 

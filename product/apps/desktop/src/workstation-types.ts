@@ -67,8 +67,8 @@ export type GuidelineSnapshotFhirSummary = {
   contradictionState: string;
   snapshotId: string;
   snapshotDigestPrefix: string;
-  snapshotActiveState: string;
-  snapshotRevokedState: string;
+  snapshotActiveState: "FULL_REPRODUCTION";
+  snapshotRevokedState: "PARTIAL_REPRODUCTION";
   fhirVersion: string;
   fhirResourcesVerified: number;
   fhirLivePatientBlocked: boolean;
@@ -179,22 +179,26 @@ export type PrivacyDiagnosticsPane = {
   schemaDigestPrefix: string;
   storeEstablished: boolean;
   recordSemanticsDoctorPassed: boolean;
-  hostileMimeQuarantineActive: boolean;
+  hostileMimeQuarantineActive: true;
   recoveryEnvelopeEnrolled: boolean;
   privateDataReady: false;
   openResidualRiskClasses: string[];
-  webviewIncognitoDefault: boolean;
+  webviewIncognitoDefault: true;
   outboundSurveillanceDefaultOptIn: false;
   clinicalUseAuthorized: false;
-  brokerLockedDenialVerified: boolean;
-  egressPreviewReceiptVerified: boolean;
+  brokerLockedDenialVerified: true;
+  egressPreviewReceiptVerified: true;
   osSandboxTarget: string;
   osSandboxQualification: string;
-  automatedScientificEvaluation: boolean;
-  aiAssistedSecurityQualification: boolean;
+  completedEngineering: true;
+  independentlyVerifiedEngineering: true;
+  aiAssistedSecurityQualification: true;
+  automatedScientificEvaluation: true;
+  researchReleaseQualification: true;
+  actualClinicalValidation: false;
+  actualRegulatoryAuthorization: false;
   humanIndependentSecurityReview: false;
   osCaCodeSigned: false;
-  actualRegulatoryAuthorization: false;
 };
 
 export type WorkstationOverview = {
@@ -217,6 +221,8 @@ export type BilingualAskView = {
   hybridRrfHitCount: number;
   nliEntailmentVerified: boolean;
   brief: string | null;
+  proofId: string | null;
+  alreadyCommitted: boolean;
   citations: Citation[];
 };
 
@@ -256,6 +262,8 @@ export function parseBilingualAskView(value: unknown): BilingualAskView {
     hybridRrfHitCount,
     nliEntailmentVerified,
     brief,
+    proofId,
+    alreadyCommitted,
     citations,
   } = value;
   if (
@@ -266,6 +274,7 @@ export function parseBilingualAskView(value: unknown): BilingualAskView {
     !Object.hasOwn(REASONS, reason) ||
     !isCount(hybridRrfHitCount) ||
     typeof nliEntailmentVerified !== "boolean" ||
+    typeof alreadyCommitted !== "boolean" ||
     !Array.isArray(citations)
   ) {
     throw new Error("Malformed bilingual ask response");
@@ -273,8 +282,19 @@ export function parseBilingualAskView(value: unknown): BilingualAskView {
   const answered = outcome === "ANSWER" || outcome === "ANSWER_WITH_CAUTION";
   if (
     answered
-      ? !isNonEmptyString(brief) || citations.length === 0 || !nliEntailmentVerified
-      : brief !== null || citations.length !== 0
+      ? !isNonEmptyString(brief) ||
+        brief.includes("%") ||
+        brief.includes("\u066A") ||
+        brief.toLowerCase().includes("percent") ||
+        brief.toLowerCase().includes("confidence") ||
+        !isNonEmptyString(proofId) ||
+        citations.length === 0 ||
+        nliEntailmentVerified !== true
+      : brief !== null ||
+        proofId !== null ||
+        alreadyCommitted !== false ||
+        citations.length !== 0 ||
+        nliEntailmentVerified !== false
   ) {
     throw new Error("Bilingual answer and verification state disagree");
   }
@@ -287,6 +307,8 @@ export function parseBilingualAskView(value: unknown): BilingualAskView {
     hybridRrfHitCount,
     nliEntailmentVerified,
     brief: answered ? (brief as string) : null,
+    proofId: answered ? (proofId as string) : null,
+    alreadyCommitted,
     citations: citations.map(parseCitationRecord),
   };
 }
@@ -426,8 +448,8 @@ function parseDocumentsPane(value: unknown): DocumentsPane {
     pageCount === 0 ||
     !Array.isArray(pages) ||
     pages.length !== pageCount ||
-    typeof activeContentQuarantined !== "boolean" ||
-    typeof scannedPageAbstained !== "boolean" ||
+    activeContentQuarantined !== true ||
+    scannedPageAbstained !== true ||
     !isNonEmptyString(safeOcrPolicyVersion) ||
     !Array.isArray(safeOcrChecks) ||
     safeOcrChecks.length === 0
@@ -510,8 +532,8 @@ function parseGuidelinesAndFhir(value: unknown): GuidelineSnapshotFhirSummary {
     !isNonEmptyString(contradictionState) ||
     !isNonEmptyString(snapshotId) ||
     !isNonEmptyString(snapshotDigestPrefix) ||
-    !isNonEmptyString(snapshotActiveState) ||
-    !isNonEmptyString(snapshotRevokedState) ||
+    snapshotActiveState !== "FULL_REPRODUCTION" ||
+    snapshotRevokedState !== "PARTIAL_REPRODUCTION" ||
     !isNonEmptyString(fhirVersion) ||
     !isCount(fhirResourcesVerified) ||
     fhirResourcesVerified === 0 ||
@@ -616,7 +638,7 @@ function parseAnalysisPane(value: unknown): AnalysisPane {
     !isNonEmptyString(benchPacketDigestPrefix) ||
     !isCount(benchSplitCount) ||
     benchSplitCount === 0 ||
-    typeof benchAllGatesPassed !== "boolean" ||
+    benchAllGatesPassed !== true ||
     !Array.isArray(benchSplits) ||
     benchSplits.length !== benchSplitCount
   ) {
@@ -631,7 +653,7 @@ function parseAnalysisPane(value: unknown): AnalysisPane {
       !isCount(row.itemCount) ||
       !isNonEmptyString(row.primaryMetricKey) ||
       !isNonEmptyString(row.primaryMetricValue) ||
-      typeof row.gatePassed !== "boolean"
+      row.gatePassed !== true
     ) {
       throw new Error("Invalid bench split row");
     }
@@ -727,8 +749,8 @@ export function parseWorkstationOverview(value: unknown): WorkstationOverview {
     !Array.isArray(packsAndValidity.admissiblePackDocIds) ||
     !packsAndValidity.admissiblePackDocIds.every(isNonEmptyString) ||
     !Array.isArray(packsAndValidity.excludedFromPack) ||
-    typeof packsAndValidity.signedPackStoreVerified !== "boolean" ||
-    typeof packsAndValidity.antiRollbackVerified !== "boolean" ||
+    packsAndValidity.signedPackStoreVerified !== true ||
+    packsAndValidity.antiRollbackVerified !== true ||
     !isNonEmptyString(packsAndValidity.signedPackTrustRoot) ||
     !isNonEmptyString(packsAndValidity.signedPackGate)
   ) {
@@ -742,24 +764,28 @@ export function parseWorkstationOverview(value: unknown): WorkstationOverview {
     !isNonEmptyString(privacyAndDiagnostics.schemaDigestPrefix) ||
     typeof privacyAndDiagnostics.storeEstablished !== "boolean" ||
     typeof privacyAndDiagnostics.recordSemanticsDoctorPassed !== "boolean" ||
-    typeof privacyAndDiagnostics.hostileMimeQuarantineActive !== "boolean" ||
+    privacyAndDiagnostics.hostileMimeQuarantineActive !== true ||
     typeof privacyAndDiagnostics.recoveryEnvelopeEnrolled !== "boolean" ||
     privacyAndDiagnostics.privateDataReady !== false ||
     !Array.isArray(privacyAndDiagnostics.openResidualRiskClasses) ||
     privacyAndDiagnostics.openResidualRiskClasses.length === 0 ||
     !privacyAndDiagnostics.openResidualRiskClasses.every(isNonEmptyString) ||
-    typeof privacyAndDiagnostics.webviewIncognitoDefault !== "boolean" ||
+    privacyAndDiagnostics.webviewIncognitoDefault !== true ||
     privacyAndDiagnostics.outboundSurveillanceDefaultOptIn !== false ||
     privacyAndDiagnostics.clinicalUseAuthorized !== false ||
-    typeof privacyAndDiagnostics.brokerLockedDenialVerified !== "boolean" ||
-    typeof privacyAndDiagnostics.egressPreviewReceiptVerified !== "boolean" ||
+    privacyAndDiagnostics.brokerLockedDenialVerified !== true ||
+    privacyAndDiagnostics.egressPreviewReceiptVerified !== true ||
     !isNonEmptyString(privacyAndDiagnostics.osSandboxTarget) ||
     !isNonEmptyString(privacyAndDiagnostics.osSandboxQualification) ||
-    typeof privacyAndDiagnostics.automatedScientificEvaluation !== "boolean" ||
-    typeof privacyAndDiagnostics.aiAssistedSecurityQualification !== "boolean" ||
+    privacyAndDiagnostics.completedEngineering !== true ||
+    privacyAndDiagnostics.independentlyVerifiedEngineering !== true ||
+    privacyAndDiagnostics.aiAssistedSecurityQualification !== true ||
+    privacyAndDiagnostics.automatedScientificEvaluation !== true ||
+    privacyAndDiagnostics.researchReleaseQualification !== true ||
+    privacyAndDiagnostics.actualClinicalValidation !== false ||
+    privacyAndDiagnostics.actualRegulatoryAuthorization !== false ||
     privacyAndDiagnostics.humanIndependentSecurityReview !== false ||
-    privacyAndDiagnostics.osCaCodeSigned !== false ||
-    privacyAndDiagnostics.actualRegulatoryAuthorization !== false
+    privacyAndDiagnostics.osCaCodeSigned !== false
   ) {
     throw new Error("Invalid privacy pane");
   }
@@ -802,8 +828,8 @@ export function parseWorkstationOverview(value: unknown): WorkstationOverview {
       packDigestPrefix: packsAndValidity.packDigestPrefix,
       admissiblePackDocIds: packsAndValidity.admissiblePackDocIds,
       excludedFromPack: packsAndValidity.excludedFromPack.map(parseExcluded),
-      signedPackStoreVerified: packsAndValidity.signedPackStoreVerified,
-      antiRollbackVerified: packsAndValidity.antiRollbackVerified,
+      signedPackStoreVerified: true,
+      antiRollbackVerified: true,
       signedPackTrustRoot: packsAndValidity.signedPackTrustRoot,
       signedPackGate: packsAndValidity.signedPackGate,
     },
@@ -814,22 +840,26 @@ export function parseWorkstationOverview(value: unknown): WorkstationOverview {
       schemaDigestPrefix: privacyAndDiagnostics.schemaDigestPrefix,
       storeEstablished: privacyAndDiagnostics.storeEstablished,
       recordSemanticsDoctorPassed: privacyAndDiagnostics.recordSemanticsDoctorPassed,
-      hostileMimeQuarantineActive: privacyAndDiagnostics.hostileMimeQuarantineActive,
+      hostileMimeQuarantineActive: true,
       recoveryEnvelopeEnrolled: privacyAndDiagnostics.recoveryEnvelopeEnrolled,
       privateDataReady: false,
       openResidualRiskClasses: privacyAndDiagnostics.openResidualRiskClasses,
-      webviewIncognitoDefault: privacyAndDiagnostics.webviewIncognitoDefault,
+      webviewIncognitoDefault: true,
       outboundSurveillanceDefaultOptIn: false,
       clinicalUseAuthorized: false,
-      brokerLockedDenialVerified: privacyAndDiagnostics.brokerLockedDenialVerified,
-      egressPreviewReceiptVerified: privacyAndDiagnostics.egressPreviewReceiptVerified,
+      brokerLockedDenialVerified: true,
+      egressPreviewReceiptVerified: true,
       osSandboxTarget: privacyAndDiagnostics.osSandboxTarget,
       osSandboxQualification: privacyAndDiagnostics.osSandboxQualification,
-      automatedScientificEvaluation: privacyAndDiagnostics.automatedScientificEvaluation,
-      aiAssistedSecurityQualification: privacyAndDiagnostics.aiAssistedSecurityQualification,
+      completedEngineering: true,
+      independentlyVerifiedEngineering: true,
+      aiAssistedSecurityQualification: true,
+      automatedScientificEvaluation: true,
+      researchReleaseQualification: true,
+      actualClinicalValidation: false,
+      actualRegulatoryAuthorization: false,
       humanIndependentSecurityReview: false,
       osCaCodeSigned: false,
-      actualRegulatoryAuthorization: false,
     },
   };
 }

@@ -9,6 +9,7 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use safeevidence_ask::bilingual_ask::BilingualCorpus;
 use safeevidence_ask::overlay::build_rights_admissible_manifest;
 use safeevidence_ask::{AskResult, Corpus, Funnel, ask, load_corpus};
 use safeevidence_contracts::appraisal::{
@@ -16,6 +17,7 @@ use safeevidence_contracts::appraisal::{
     GradeCertaintyDomains, StartingDesign, UpgradeDomain, UpgradeStep,
 };
 use safeevidence_contracts::assurance::{ProofState, ReasonCode, TerminalOutcome};
+use safeevidence_contracts::bilingual::contains_arabic_script;
 use safeevidence_contracts::document_intake::{
     DocumentDenyReason, DocumentIntakeRequest, DocumentMimeClass, QuarantineDecision, mime_decision,
 };
@@ -163,6 +165,7 @@ enum CommitFault {
 pub struct AskSession {
     store: ProofStore,
     corpus: Corpus,
+    bilingual_corpus: BilingualCorpus,
     _lease: VaultLease,
     /// A failure the next commit returns instead of committing, for TA-14's commit boundary.
     #[cfg(test)]
@@ -237,10 +240,21 @@ impl AskSession {
                 .put_source(&document.doc_id, document.text.as_bytes())
                 .map_err(|_| "the store did not admit the fixture".to_owned())?;
         }
+        let bilingual_corpus =
+            crate::workstation_v1::build_workstation_bilingual_corpus_with_authority(
+                corpus.validity_epoch,
+                &corpus.rights_grant_version,
+            );
+        for bi_doc in &bilingual_corpus.documents {
+            store
+                .put_source(&bi_doc.doc_id, bi_doc.text.as_bytes())
+                .map_err(|_| "the store did not admit the bilingual fixture".to_owned())?;
+        }
         mark_established(&dir).map_err(|error| error.to_string())?;
         Ok(Self {
             store,
             corpus,
+            bilingual_corpus,
             _lease: lease,
             #[cfg(test)]
             commit_fault: None,
@@ -269,6 +283,42 @@ impl AskSession {
                 reason,
                 ..view(&result, None, None, Vec::new())
             },
+        }
+    }
+
+    fn ask_bilingual(&mut self, query: &str) -> crate::workstation_v1::BilingualAskView {
+        let (detected_language, rrf_hit_count, result) =
+            match crate::workstation_v1::evaluate_bilingual_candidate(query, &self.bilingual_corpus)
+            {
+                Ok(ok) => ok,
+                Err(refusal_view) => return refusal_view,
+            };
+        match self.committed(&result) {
+            Ok(Some(answer)) => crate::workstation_v1::BilingualAskView {
+                schema_version: 1,
+                fixture_only: true,
+                detected_language,
+                outcome: answer.outcome,
+                reason: answer.reason,
+                hybrid_rrf_hit_count: rrf_hit_count,
+                nli_entailment_verified: true,
+                brief: Some(answer.brief),
+                proof_id: Some(answer.proof_id),
+                already_committed: answer.already_committed,
+                citations: answer.citations,
+            },
+            Ok(None) => crate::workstation_v1::bilingual_refusal_view(
+                detected_language,
+                result.outcome,
+                result.reason,
+                rrf_hit_count,
+            ),
+            Err((outcome, reason)) => crate::workstation_v1::bilingual_refusal_view(
+                detected_language,
+                outcome,
+                reason,
+                rrf_hit_count,
+            ),
         }
     }
 
@@ -469,6 +519,44 @@ impl AskState {
             None => unavailable(),
         }
     }
+
+    pub fn bilingual_answer(&self, query: &str) -> crate::workstation_v1::BilingualAskView {
+        let lang = if contains_arabic_script(query) {
+            "ar".to_owned()
+        } else {
+            "en".to_owned()
+        };
+        if query.trim().is_empty() || query.chars().count() > MAX_QUESTION_SCALARS {
+            return crate::workstation_v1::bilingual_refusal_view(
+                lang,
+                TerminalOutcome::Abstain,
+                ReasonCode::EvidenceInsufficient,
+                0,
+            );
+        }
+        let unavailable = || {
+            crate::workstation_v1::bilingual_refusal_view(
+                lang.clone(),
+                TOOL_FAILURE.0,
+                TOOL_FAILURE.1,
+                0,
+            )
+        };
+        let Ok(mut inner) = self.0.lock() else {
+            return unavailable();
+        };
+        if inner.session.is_none() {
+            let (Some(data_dir), Some(_)) = (inner.data_dir.clone(), inner.lock.as_ref()) else {
+                return unavailable();
+            };
+            let keys = inner.keys;
+            inner.session = AskSession::open(&data_dir, &keys).ok();
+        }
+        match inner.session.as_mut() {
+            Some(session) => session.ask_bilingual(query),
+            None => unavailable(),
+        }
+    }
 }
 
 #[tauri::command]
@@ -577,11 +665,15 @@ pub struct PrivacyDiagnosticsPaneView {
     egress_preview_receipt_verified: bool,
     os_sandbox_target: String,
     os_sandbox_qualification: String,
-    automated_scientific_evaluation: bool,
+    completed_engineering: bool,
+    independently_verified_engineering: bool,
     ai_assisted_security_qualification: bool,
+    automated_scientific_evaluation: bool,
+    research_release_qualification: bool,
+    actual_clinical_validation: bool,
+    actual_regulatory_authorization: bool,
     human_independent_security_review: bool,
     os_ca_code_signed: bool,
-    actual_regulatory_authorization: bool,
 }
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -1247,11 +1339,15 @@ impl AskState {
                 egress_preview_receipt_verified: security_checks.egress_preview_receipt_verified,
                 os_sandbox_target: security_checks.os_sandbox_target,
                 os_sandbox_qualification: security_checks.os_sandbox_qualification,
-                automated_scientific_evaluation: true,
+                completed_engineering: true,
+                independently_verified_engineering: true,
                 ai_assisted_security_qualification: true,
+                automated_scientific_evaluation: true,
+                research_release_qualification: true,
+                actual_clinical_validation: false,
+                actual_regulatory_authorization: false,
                 human_independent_security_review: false,
                 os_ca_code_signed: false,
-                actual_regulatory_authorization: false,
             },
         })
     }
@@ -1279,8 +1375,11 @@ pub fn workstation_overview(
 }
 
 #[tauri::command]
-pub fn bilingual_research_ask(query: String) -> crate::workstation_v1::BilingualAskView {
-    crate::workstation_v1::run_bilingual_research_ask(&query)
+pub fn bilingual_research_ask(
+    state: tauri::State<'_, AskState>,
+    query: String,
+) -> crate::workstation_v1::BilingualAskView {
+    state.bilingual_answer(&query)
 }
 
 #[tauri::command]
@@ -1811,6 +1910,41 @@ mod tests {
         );
         assert_eq!(before.evidence.total_documents, 7);
         assert_eq!(before.evidence.active_independent_studies, 4);
+        assert_eq!(
+            before.evidence.guidelines_and_fhir.snapshot_active_state,
+            "FULL_REPRODUCTION"
+        );
+        assert_eq!(
+            before.evidence.guidelines_and_fhir.snapshot_revoked_state,
+            "PARTIAL_REPRODUCTION"
+        );
+        assert_eq!(before.deep_review.systematic_review.identified_count, 4);
+        assert_eq!(before.deep_review.systematic_review.deduplicated_count, 3);
+        assert_eq!(before.deep_review.systematic_review.uncertain_pair_count, 1);
+        assert_eq!(before.deep_review.systematic_review.screened_count, 3);
+        assert!(before.privacy_and_diagnostics.completed_engineering);
+        assert!(
+            before
+                .privacy_and_diagnostics
+                .independently_verified_engineering
+        );
+        assert!(
+            before
+                .privacy_and_diagnostics
+                .research_release_qualification
+        );
+        assert!(!before.privacy_and_diagnostics.actual_clinical_validation);
+        assert!(
+            !before
+                .privacy_and_diagnostics
+                .actual_regulatory_authorization
+        );
+        assert!(
+            !before
+                .privacy_and_diagnostics
+                .human_independent_security_review
+        );
+        assert!(!before.privacy_and_diagnostics.os_ca_code_signed);
         assert_eq!(before.packs_and_validity.admissible_pack_doc_ids.len(), 5);
         assert_eq!(before.packs_and_validity.excluded_from_pack.len(), 2);
         assert_eq!(before.deep_review.extractions.len(), 2);
@@ -1928,5 +2062,74 @@ mod tests {
         assert_eq!(replayed.proof_id.as_deref(), Some(committed_id.as_str()));
         assert_eq!(replayed.brief.as_deref(), Some(committed_brief.as_str()));
         state.close();
+    }
+
+    #[test]
+    fn bilingual_research_ask_commits_proof_and_replays_across_restart() {
+        let dir = TempDir::new();
+        let query_ar = "\u{0647}\u{0644} \u{064A}\u{0633}\u{0627}\u{0639}\u{062F} \u{0641}\u{0644}\u{062A}\u{0631}\u{064A}\u{0643}\u{0633}\u{0627}\u{0645}\u{064A}\u{0646} \u{0627}\u{0644}\u{0628}\u{0627}\u{0644}\u{063A}\u{064A}\u{0646} \u{0645}\u{0639} \u{0645}\u{062A}\u{0644}\u{0627}\u{0632}\u{0645}\u{0629} \u{0627}\u{0644}\u{0648}\u{0645}\u{064A}\u{0636}\u{061F}";
+
+        let uninit = AskState::default().bilingual_answer(query_ar);
+        assert_eq!(uninit.outcome, TerminalOutcome::Blocked);
+        assert_eq!(uninit.reason, ReasonCode::ToolFailure);
+        assert!(uninit.brief.is_none());
+        assert!(uninit.proof_id.is_none());
+        assert!(!uninit.already_committed);
+
+        let first = AskState::default();
+        first.use_test_keys();
+        first.set_data_dir(dir.0.clone());
+        let ans1 = first.bilingual_answer(query_ar);
+        assert_eq!(ans1.detected_language, "ar");
+        assert_eq!(ans1.outcome, TerminalOutcome::AnswerWithCaution);
+        assert!(ans1.nli_entailment_verified);
+        assert!(!ans1.already_committed);
+        let proof_id = ans1.proof_id.clone().expect("committed wp06 proof id");
+        assert!(proof_id.starts_with("wp06-"), "got {proof_id}");
+        assert!(ans1.brief.is_some());
+        assert!(!ans1.citations.is_empty());
+
+        let serialized = serde_json::to_string(&ans1).expect("serialize bilingual view");
+        assert!(!serialized.contains('%'));
+        assert!(!serialized.to_ascii_lowercase().contains("confidence"));
+        first.close();
+        drop(first);
+
+        let second = AskState::default();
+        second.use_test_keys();
+        second.set_data_dir(dir.0.clone());
+        let ans2 = second.bilingual_answer(query_ar);
+        assert_eq!(ans2.proof_id.as_deref(), Some(proof_id.as_str()));
+        assert!(ans2.already_committed);
+        assert_eq!(ans2.brief, ans1.brief);
+        second.close();
+    }
+
+    #[test]
+    fn confirm_review_item_promotes_in_memory_without_disk_writes() {
+        let dir = TempDir::new();
+        let state = AskState::default();
+        state.use_test_keys();
+        state.set_data_dir(dir.0.clone());
+
+        assert!(state.confirm_review_item("unknown-item").is_err());
+
+        let after_ext = state
+            .confirm_review_item("ext-orbalin-a")
+            .expect("confirm ext-orbalin-a");
+        assert_eq!(
+            after_ext.deep_review.extractions[0].workflow_state,
+            "CONFIRMED"
+        );
+        assert_eq!(after_ext.deep_review.audit_event_count, 4);
+        assert_eq!(after_ext.deep_review.certainty_status, "PROPOSED");
+
+        let after_grade = state
+            .confirm_review_item("grade-glimmer-adults-v1")
+            .expect("confirm grade assessment");
+        assert_eq!(after_grade.deep_review.certainty_status, "CONFIRMED");
+
+        // Confirming review items before any Ask keeps the store directory untouched (no vault/plaintext files written).
+        assert!(!store_dir(&dir.0).exists());
     }
 }

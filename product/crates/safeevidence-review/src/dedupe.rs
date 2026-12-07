@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use safeevidence_contracts::bilingual::NormalizedText;
 use serde::{Deserialize, Serialize};
 
-use crate::records::{EvidenceTier, Identifiers, LiteratureRecord};
+use crate::records::{EvidenceTier, Identifiers, LiteratureRecord, normalize_doi};
 
 const MIN_CHARS: usize = 20;
 const MIN_TOKENS: usize = 4;
@@ -76,19 +76,19 @@ fn clean_id(value: Option<&str>, lowercase: bool) -> Option<String> {
 }
 
 fn identifier_conflict(group: &[LiteratureRecord]) -> bool {
-    let check = |extract: fn(&Identifiers) -> Option<&str>| -> bool {
+    let check_with = |extract: fn(&Identifiers) -> Option<String>| -> bool {
         let mut distinct = BTreeSet::new();
         for rec in group {
-            if let Some(val) = clean_id(extract(&rec.identifiers), true) {
+            if let Some(val) = extract(&rec.identifiers) {
                 distinct.insert(val);
             }
         }
         distinct.len() > 1
     };
-    check(|id| id.doi.as_deref())
-        || check(|id| id.pmid.as_deref())
-        || check(|id| id.arxiv_id.as_deref())
-        || check(|id| id.s2_corpus_id.as_deref())
+    check_with(|id| normalize_doi(id.doi.as_deref()))
+        || check_with(|id| clean_id(id.pmid.as_deref(), true))
+        || check_with(|id| clean_id(id.arxiv_id.as_deref(), true))
+        || check_with(|id| clean_id(id.s2_corpus_id.as_deref(), true))
 }
 
 fn years_compatible(group: &[LiteratureRecord]) -> bool {
@@ -123,12 +123,12 @@ fn merge_base(group: &[LiteratureRecord]) -> &LiteratureRecord {
         .iter()
         .min_by(|a, b| {
             let key_a = (
-                u8::from(clean_id(a.identifiers.doi.as_deref(), true).is_none()),
+                u8::from(normalize_doi(a.identifiers.doi.as_deref()).is_none()),
                 u8::from(a.evidence_tier != EvidenceTier::PeerReviewed),
                 a.record_id(),
             );
             let key_b = (
-                u8::from(clean_id(b.identifiers.doi.as_deref(), true).is_none()),
+                u8::from(normalize_doi(b.identifiers.doi.as_deref()).is_none()),
                 u8::from(b.evidence_tier != EvidenceTier::PeerReviewed),
                 b.record_id(),
             );
@@ -146,9 +146,14 @@ fn merge_group(group: &[LiteratureRecord]) -> LiteratureRecord {
                 .find_map(|r| clean_id(extract(&r.identifiers), lower))
         })
     };
+    let doi = normalize_doi(base.identifiers.doi.as_deref()).or_else(|| {
+        group
+            .iter()
+            .find_map(|r| normalize_doi(r.identifiers.doi.as_deref()))
+    });
     LiteratureRecord {
         identifiers: Identifiers {
-            doi: pick_id(|id| id.doi.as_deref(), true),
+            doi,
             pmid: pick_id(|id| id.pmid.as_deref(), false),
             arxiv_id: pick_id(|id| id.arxiv_id.as_deref(), false),
             s2_corpus_id: pick_id(|id| id.s2_corpus_id.as_deref(), false),
@@ -226,7 +231,7 @@ pub fn dedupe_records(records: &[LiteratureRecord]) -> DedupeResult {
     let mut id_owner: BTreeMap<(u8, String), usize> = BTreeMap::new();
     for (idx, rec) in valid_records.iter().enumerate() {
         for (kind, opt_val) in [
-            (0_u8, clean_id(rec.identifiers.doi.as_deref(), true)),
+            (0_u8, normalize_doi(rec.identifiers.doi.as_deref())),
             (1_u8, clean_id(rec.identifiers.pmid.as_deref(), true)),
             (2_u8, clean_id(rec.identifiers.arxiv_id.as_deref(), true)),
             (
@@ -346,5 +351,78 @@ pub fn dedupe_records(records: &[LiteratureRecord]) -> DedupeResult {
         records: kept,
         merges,
         uncertain,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::records::LiteratureRecordError;
+
+    #[test]
+    fn pass1_dedupes_bare_and_resolver_prefixed_dois() {
+        let preprint = LiteratureRecord {
+            identifiers: Identifiers::new(Some("10.1000/vtx.2025.1"), None, None, None)
+                .expect("valid bare doi"),
+            title: "Randomized Synthetic Trial of Veltrixamine in Adult Glimmer Syndrome"
+                .to_owned(),
+            evidence_tier: EvidenceTier::Preprint,
+            source_adapter: "synthetic".to_owned(),
+            year: Some(2025),
+            venue: None,
+            authors: vec!["A. Researcher".to_owned()],
+            abstract_text: None,
+            license_spdx: Some("CC-BY-4.0".to_owned()),
+            tags: Vec::new(),
+        };
+        let published = LiteratureRecord {
+            identifiers: Identifiers::new(
+                Some("https://doi.org/10.1000/VTX.2025.1"),
+                Some("99001122"),
+                None,
+                None,
+            )
+            .expect("valid prefixed doi"),
+            title: "Randomized Synthetic Trial of Veltrixamine in Adult Glimmer Syndrome"
+                .to_owned(),
+            evidence_tier: EvidenceTier::PeerReviewed,
+            source_adapter: "synthetic".to_owned(),
+            year: Some(2025),
+            venue: Some("J Synth Evidence".to_owned()),
+            authors: vec!["A. Researcher".to_owned()],
+            abstract_text: None,
+            license_spdx: Some("CC-BY-4.0".to_owned()),
+            tags: Vec::new(),
+        };
+
+        let result = dedupe_records(&[preprint, published]);
+        assert_eq!(result.records.len(), 1);
+        assert_eq!(result.merges.len(), 1);
+        assert!(result.uncertain.is_empty());
+        assert_eq!(
+            result.records[0].identifiers.doi.as_deref(),
+            Some("10.1000/vtx.2025.1")
+        );
+        assert_eq!(
+            result.records[0].identifiers.pmid.as_deref(),
+            Some("99001122")
+        );
+        assert_eq!(result.records[0].evidence_tier, EvidenceTier::PeerReviewed);
+    }
+
+    #[test]
+    fn bare_doi_resolver_prefixes_without_suffix_are_rejected() {
+        for bare in [
+            "https://doi.org/",
+            "http://doi.org/",
+            "https://dx.doi.org/",
+            "http://dx.doi.org/",
+            "doi:   ",
+        ] {
+            assert_eq!(
+                Identifiers::new(Some(bare), None, None, None),
+                Err(LiteratureRecordError::MissingIdentifier)
+            );
+        }
     }
 }

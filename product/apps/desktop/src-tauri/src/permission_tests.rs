@@ -83,12 +83,48 @@ fn the_main_local_window_can_ask() {
     .expect("overview json");
     assert_eq!(overview["schemaVersion"], 1);
     assert_eq!(overview["evidence"]["totalDocuments"], 7);
+    assert_eq!(
+        overview["evidence"]["guidelinesAndFhir"]["snapshotActiveState"],
+        "FULL_REPRODUCTION"
+    );
+    assert_eq!(
+        overview["evidence"]["guidelinesAndFhir"]["snapshotRevokedState"],
+        "PARTIAL_REPRODUCTION"
+    );
     assert_eq!(overview["documents"]["pageCount"], 2);
+    assert_eq!(
+        overview["deepReview"]["systematicReview"]["deduplicatedCount"],
+        3
+    );
+    assert_eq!(
+        overview["deepReview"]["systematicReview"]["screenedCount"],
+        3
+    );
     assert_eq!(overview["analysis"]["benchSplitCount"], 12);
     assert_eq!(overview["analysis"]["benchAllGatesPassed"], true);
     assert_eq!(
         overview["privacyAndDiagnostics"]["networkPosture"],
         "NETWORK_LOCKED"
+    );
+    assert_eq!(
+        overview["privacyAndDiagnostics"]["completedEngineering"],
+        true
+    );
+    assert_eq!(
+        overview["privacyAndDiagnostics"]["independentlyVerifiedEngineering"],
+        true
+    );
+    assert_eq!(
+        overview["privacyAndDiagnostics"]["researchReleaseQualification"],
+        true
+    );
+    assert_eq!(
+        overview["privacyAndDiagnostics"]["actualClinicalValidation"],
+        false
+    );
+    assert_eq!(
+        overview["privacyAndDiagnostics"]["actualRegulatoryAuthorization"],
+        false
     );
 
     let bi = get_ipc_response(
@@ -107,6 +143,12 @@ fn the_main_local_window_can_ask() {
     assert_eq!(bi["detectedLanguage"], "ar");
     assert_eq!(bi["outcome"], "ANSWER_WITH_CAUTION");
     assert_eq!(bi["nliEntailmentVerified"], true);
+    assert_eq!(bi["alreadyCommitted"], false);
+    assert!(
+        bi["proofId"]
+            .as_str()
+            .is_some_and(|p| p.starts_with("wp06-"))
+    );
 
     let confirmed = get_ipc_response(
         &window,

@@ -259,11 +259,15 @@ const validOverview = {
     egressPreviewReceiptVerified: true,
     osSandboxTarget: "windows_app_container_job_object",
     osSandboxQualification: "ready_base_measured",
-    automatedScientificEvaluation: true,
+    completedEngineering: true,
+    independentlyVerifiedEngineering: true,
     aiAssistedSecurityQualification: true,
+    automatedScientificEvaluation: true,
+    researchReleaseQualification: true,
+    actualClinicalValidation: false,
+    actualRegulatoryAuthorization: false,
     humanIndependentSecurityReview: false,
     osCaCodeSigned: false,
-    actualRegulatoryAuthorization: false,
   },
 };
 
@@ -278,7 +282,9 @@ test("parseWorkstationOverview and parseBilingualAskView validate strict contrac
     { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, privateDataReady: true } },
     { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, humanIndependentSecurityReview: true } },
     { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, osCaCodeSigned: true } },
+    { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, actualClinicalValidation: true } },
     { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, actualRegulatoryAuthorization: true } },
+    { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, hostileMimeQuarantineActive: false } },
     { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, openResidualRiskClasses: [] } },
     { ...validOverview, privacyAndDiagnostics: { ...validOverview.privacyAndDiagnostics, networkPosture: "OPEN" } },
     { ...validOverview, deepReview: { ...validOverview.deepReview, spanAuditSpanCount: 0 } },
@@ -288,6 +294,7 @@ test("parseWorkstationOverview and parseBilingualAskView validate strict contrac
     { ...validOverview, deepReview: { ...validOverview.deepReview, systematicReview: { ...validOverview.deepReview.systematicReview, stoppingAdvisoryOnly: false } } },
     { ...validOverview, analysis: { ...validOverview.analysis, duplicateStudyRefused: false } },
     { ...validOverview, evidence: { ...validOverview.evidence, totalDocuments: 2 } },
+    { ...validOverview, evidence: { ...validOverview.evidence, guidelinesAndFhir: { ...validOverview.evidence.guidelinesAndFhir, snapshotActiveState: "PARTIAL_REPRODUCTION" } } },
     { ...validOverview, evidence: { ...validOverview.evidence, guidelinesAndFhir: { ...validOverview.evidence.guidelinesAndFhir, fhirLivePatientBlocked: false } } },
   ]) {
     assert.throws(() => parseWorkstationOverview(invalid));
@@ -302,6 +309,8 @@ test("parseWorkstationOverview and parseBilingualAskView validate strict contrac
     hybridRrfHitCount: 2,
     nliEntailmentVerified: true,
     brief: "Synthetic brief",
+    proofId: "wp06-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    alreadyCommitted: false,
     citations: [
       {
         claimId: "c1",
@@ -316,4 +325,7 @@ test("parseWorkstationOverview and parseBilingualAskView validate strict contrac
   assert.deepEqual(parseBilingualAskView(validBi), validBi);
   assert.throws(() => parseBilingualAskView({ ...validBi, nliEntailmentVerified: false }));
   assert.throws(() => parseBilingualAskView({ ...validBi, outcome: "ABSTAIN" }));
+  assert.throws(() => parseBilingualAskView({ ...validBi, proofId: null }));
+  assert.throws(() => parseBilingualAskView({ ...validBi, brief: "95% sure" }));
+  assert.throws(() => parseBilingualAskView({ ...validBi, brief: "high confidence" }));
 });

@@ -76,6 +76,8 @@ const sampleBilingualView: BilingualAskView = {
   nliEntailmentVerified: true,
   brief: arabicMarkPhrase,
   citations: [arabicCitation],
+  proofId: "wp06-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  alreadyCommitted: false,
 };
 
 const conflictAskView: AskView = {
@@ -320,11 +322,15 @@ const sampleOverview: WorkstationOverview = {
     egressPreviewReceiptVerified: true,
     osSandboxTarget: "windows_app_container_job_object",
     osSandboxQualification: "ready_base_measured",
-    automatedScientificEvaluation: true,
+    completedEngineering: true,
+    independentlyVerifiedEngineering: true,
     aiAssistedSecurityQualification: true,
+    automatedScientificEvaluation: true,
+    researchReleaseQualification: true,
+    actualClinicalValidation: false,
+    actualRegulatoryAuthorization: false,
     humanIndependentSecurityReview: false,
     osCaCodeSigned: false,
-    actualRegulatoryAuthorization: false,
   },
 };
 

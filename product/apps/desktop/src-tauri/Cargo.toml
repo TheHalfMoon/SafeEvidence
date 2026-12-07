@@ -1,7 +1,7 @@
 [package]
 name = "safeevidence-desktop"
 version = "0.0.0"
-description = "SafeEvidence desktop shell: Ask view over the invented fixture"
+description = "SafeEvidence local-first bilingual 6-workspace research workstation"
 edition = "2024"
 rust-version = "1.98.1"
 license = "Apache-2.0"

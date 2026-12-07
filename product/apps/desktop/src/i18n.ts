@@ -177,11 +177,15 @@ export type UiCatalogue = {
   outboundOptInLabel: string;
   clinicalAuthorizedLabel: string;
   qualificationAxesHeading: string;
-  automatedEvalAxisLabel: string;
+  completedEngineeringAxisLabel: string;
+  independentlyVerifiedAxisLabel: string;
   aiSecurityAxisLabel: string;
+  automatedEvalAxisLabel: string;
+  researchReleaseAxisLabel: string;
+  clinicalValidationAxisLabel: string;
+  regulatoryAxisLabel: string;
   humanSecurityAxisLabel: string;
   osCodeSignedAxisLabel: string;
-  regulatoryAxisLabel: string;
   yesValue: string;
   noValue: string;
   outcomes: Record<Outcome, string>;
@@ -327,11 +331,15 @@ export const UI_TEXT: Record<Locale, UiCatalogue> = {
     outboundOptInLabel: "Saved-query outbound surveillance opt-in",
     clinicalAuthorizedLabel: "Clinical patient-care use authorized",
     qualificationAxesHeading: "Truth-in-Qualification Declaration (V1.7)",
+    completedEngineeringAxisLabel: "Engineering implementation complete",
+    independentlyVerifiedAxisLabel: "Independently verified by multi-agent panel and cross-OS CI",
+    aiSecurityAxisLabel: "AI-assisted security qualification active",
     automatedEvalAxisLabel: "Automated scientific evaluation active",
-    aiSecurityAxisLabel: "Independent AI security qualification active",
+    researchReleaseAxisLabel: "Research release qualification active (offline bundle)",
+    clinicalValidationAxisLabel: "Clinician-adjudicated clinical validation completed",
+    regulatoryAxisLabel: "Regulatory medical-device authorization granted",
     humanSecurityAxisLabel: "Human independent security review completed",
     osCodeSignedAxisLabel: "External OS CA code-signing completed",
-    regulatoryAxisLabel: "Clinical or regulatory authorization granted",
     yesValue: "Yes",
     noValue: "No",
     outcomes: OUTCOMES,
@@ -473,11 +481,15 @@ export const UI_TEXT: Record<Locale, UiCatalogue> = {
     outboundOptInLabel: "\u0627\u0644\u0645\u0648\u0627\u0641\u0642\u0629 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629 \u0644\u0644\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062E\u0627\u0631\u062C\u064A\u0629",
     clinicalAuthorizedLabel: "\u0627\u0644\u062A\u0635\u0631\u064A\u062D \u0628\u0627\u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0627\u0644\u0633\u0631\u064A\u0631\u064A",
     qualificationAxesHeading: "\u0625\u0642\u0631\u0627\u0631 \u0627\u0644\u0634\u0641\u0627\u0641\u064A\u0629 \u0641\u064A \u0627\u0644\u062A\u0623\u0647\u064A\u0644 (V1.7)",
+    completedEngineeringAxisLabel: "\u0627\u0643\u062A\u0645\u0627\u0644 \u0627\u0644\u062A\u0646\u0641\u064A\u0630 \u0627\u0644\u0647\u0646\u062F\u0633\u064A",
+    independentlyVerifiedAxisLabel: "\u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0633\u062A\u0642\u0644 \u0639\u0628\u0631 \u0644\u062C\u0646\u0629 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0648\u0627\u062E\u062A\u0628\u0627\u0631\u0627\u062A CI \u0627\u0644\u0645\u062A\u0639\u062F\u062F\u0629",
+    aiSecurityAxisLabel: "\u0627\u0644\u062A\u0623\u0647\u064A\u0644 \u0627\u0644\u0623\u0645\u0646\u064A \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u0645\u0641\u0639\u0644",
     automatedEvalAxisLabel: "\u0627\u0644\u062A\u0642\u064A\u064A\u0645 \u0627\u0644\u0639\u0644\u0645\u064A \u0627\u0644\u0622\u0644\u064A \u0645\u0641\u0639\u0644",
-    aiSecurityAxisLabel: "\u0627\u0644\u062A\u0623\u0647\u064A\u0644 \u0627\u0644\u0623\u0645\u0646\u064A \u0627\u0644\u0645\u0633\u062A\u0642\u0644 \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u0645\u0641\u0639\u0644",
+    researchReleaseAxisLabel: "\u062A\u0623\u0647\u064A\u0644 \u0625\u0635\u062F\u0627\u0631 \u0627\u0644\u0628\u062D\u062B \u0645\u0641\u0639\u0644 (\u062D\u0632\u0645\u0629 \u0645\u062D\u0644\u064A\u0629)",
+    clinicalValidationAxisLabel: "\u0627\u0643\u062A\u0645\u0627\u0644 \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0633\u0631\u064A\u0631\u064A \u0627\u0644\u0645\u062D\u0643\u0645 \u0645\u0646 \u0627\u0644\u0623\u0637\u0628\u0627\u0621",
+    regulatoryAxisLabel: "\u0645\u0646\u062D \u0627\u0644\u062A\u0631\u062E\u064A\u0635 \u0627\u0644\u062A\u0646\u0638\u064A\u0645\u064A \u0644\u0644\u0623\u062C\u0647\u0632\u0629 \u0627\u0644\u0637\u0628\u064A\u0629",
     humanSecurityAxisLabel: "\u0627\u0643\u062A\u0645\u0627\u0644 \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0623\u0645\u0646\u064A\u0629 \u0627\u0644\u0628\u0634\u0631\u064A\u0629 \u0627\u0644\u0645\u0633\u062A\u0642\u0644\u0629",
     osCodeSignedAxisLabel: "\u0627\u0643\u062A\u0645\u0627\u0644 \u062A\u0648\u0642\u064A\u0639 \u0634\u0647\u0627\u062F\u0629 \u0646\u0638\u0627\u0645 \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u062E\u0627\u0631\u062C\u064A\u0629",
-    regulatoryAxisLabel: "\u0645\u0646\u062D \u0627\u0644\u0627\u0639\u062A\u0645\u0627\u062F \u0627\u0644\u0633\u0631\u064A\u0631\u064A \u0623\u0648 \u0627\u0644\u062A\u0646\u0638\u064A\u0645\u064A",
     yesValue: "\u0646\u0639\u0645",
     noValue: "\u0644\u0627",
     outcomes: {

@@ -272,7 +272,7 @@ export async function runAskChecks(driver) {
     assert.match(evidenceText, /doc-veltrix-a/);
     assert.match(evidenceText, /doc-quenzil-retracted/);
     assert.match(evidenceText, /gdl-glimmer-2026-v2/);
-    assert.match(evidenceText, /FULL_REPRODUCTION/);
+    assert.match(evidenceText, /FULL_REPRODUCTION\s*\/\s*PARTIAL_REPRODUCTION/);
     assert.doesNotMatch(evidenceText, /%|\u066A|percent|confidence/i);
 
     await page.eval(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))`);
@@ -333,13 +333,19 @@ export async function runAskChecks(driver) {
     await page.eval(`document.querySelector("#bilingual-submit").click()`);
     const bilingualOut = await waitFor(
       () => page.eval(`document.querySelector("#bilingual-outcome-heading")?.textContent === "Answer, with caution" ? {
-        outcome: document.querySelector("#bilingual-outcome-heading")?.textContent,
+        outcome: document.querySelector("#bilingual-outcome-heading")?.textContent ?? "",
+        brief: document.querySelector("#bilingual-brief")?.textContent ?? "",
+        proofLine: document.querySelector("#bilingual-proof")?.textContent ?? "",
         citations: document.querySelectorAll("#bilingual-citations button").length,
         body: document.body.innerText,
       } : null`),
       "bilingual hybrid research query answer",
     );
     assert.equal(bilingualOut.outcome, "Answer, with caution");
+    const biProofMatch = bilingualOut.proofLine.match(/^Just committed as proof (wp06-[0-9a-f]{64})$/);
+    assert.ok(biProofMatch, `expected new wp06 proof commit, got ${bilingualOut.proofLine}`);
+    const bilingualProofId = biProofMatch[1];
+    assert.ok(bilingualOut.brief.length > 0);
     assert.ok(bilingualOut.citations >= 2);
     assert.doesNotMatch(bilingualOut.body, /%|\u066A|percent|confidence/i);
     await page.eval(`(() => {
@@ -449,6 +455,12 @@ export async function runAskChecks(driver) {
     assert.equal(view.proof, answered.proof);
     assert.equal(view.brief, answered.brief);
     assert.match(view.proofLine, /^Already committed as proof /);
+    await page.eval(`document.querySelector("#bilingual-submit").click()`);
+    const bilingualReplayLine = await waitFor(
+      () => page.eval(`document.querySelector("#bilingual-proof")?.textContent ?? ""`),
+      "replayed bilingual committed proof after restart",
+    );
+    assert.equal(bilingualReplayLine, `Already committed as proof ${bilingualProofId}`);
     passed("after a kill and restart, the proof is still in the store");
     page.close();
 
@@ -459,7 +471,7 @@ export async function runAskChecks(driver) {
     await driver.webViewExited?.();
     await sleep(3000);
     // Not the question: it is also the view's example text, so the bundle's own code cache holds it.
-    const markers = [answered.brief, answered.proof, span, TYPED_NONCE];
+    const markers = [answered.brief, answered.proof, span, TYPED_NONCE, bilingualOut.brief, bilingualProofId, arMark];
     const control = mkdtempSync(join(tmpdir(), "se-e2e-control-"));
     writeFileSync(join(control, "planted"), Buffer.from(span, "utf16le"));
     assert.deepEqual(scanForMarkers(control, markers).found, ["planted"], "the scan finds a UTF-16 marker");

@@ -46,6 +46,37 @@ fn norm_opt(value: Option<&str>, lowercase: bool) -> Option<String> {
     })
 }
 
+/// Normalizes a DOI by trimming whitespace, lowercasing ASCII, and stripping canonical DOI
+/// resolver prefixes (`https://doi.org/`, `http://doi.org/`, `https://dx.doi.org/`,
+/// `http://dx.doi.org/`, `doi:`). Bare resolver prefixes without a suffix normalize to `None`.
+#[must_use]
+pub fn normalize_doi(value: Option<&str>) -> Option<String> {
+    let trimmed = value?.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let mut rest = lower.as_str();
+    for prefix in [
+        "https://doi.org/",
+        "http://doi.org/",
+        "https://dx.doi.org/",
+        "http://dx.doi.org/",
+        "doi:",
+    ] {
+        if let Some(after) = rest.strip_prefix(prefix) {
+            rest = after.trim();
+            break;
+        }
+    }
+    let stripped = rest.trim_start_matches('/');
+    if stripped.is_empty() {
+        None
+    } else {
+        Some(stripped.to_owned())
+    }
+}
+
 impl Identifiers {
     pub fn new(
         doi: Option<&str>,
@@ -54,7 +85,7 @@ impl Identifiers {
         s2_corpus_id: Option<&str>,
     ) -> Result<Self, LiteratureRecordError> {
         let built = Self {
-            doi: norm_opt(doi, true),
+            doi: normalize_doi(doi),
             pmid: norm_opt(pmid, false),
             arxiv_id: norm_opt(arxiv_id, false),
             s2_corpus_id: norm_opt(s2_corpus_id, false),
@@ -64,7 +95,7 @@ impl Identifiers {
     }
 
     pub fn validate(&self) -> Result<(), LiteratureRecordError> {
-        let has_any = self.doi.as_deref().is_some_and(|s| !s.trim().is_empty())
+        let has_any = normalize_doi(self.doi.as_deref()).is_some()
             || self.pmid.as_deref().is_some_and(|s| !s.trim().is_empty())
             || self
                 .arxiv_id
@@ -87,7 +118,7 @@ impl Identifiers {
         let mut buf = Vec::new();
         buf.extend_from_slice(b"SAFEVD/LITDB/RECORD_ID/v1");
         for val in [
-            norm_opt(self.doi.as_deref(), true),
+            normalize_doi(self.doi.as_deref()),
             norm_opt(self.pmid.as_deref(), false),
             norm_opt(self.arxiv_id.as_deref(), false),
             norm_opt(self.s2_corpus_id.as_deref(), false),

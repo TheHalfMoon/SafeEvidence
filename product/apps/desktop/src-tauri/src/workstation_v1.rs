@@ -206,12 +206,15 @@ pub struct BilingualAskView {
     pub hybrid_rrf_hit_count: usize,
     pub nli_entailment_verified: bool,
     pub brief: Option<String>,
+    pub proof_id: Option<String>,
+    pub already_committed: bool,
     pub citations: Vec<CitationView>,
 }
 
 fn fmt4(v: f64) -> String {
     let rounded = (v * 10_000.0).round() / 10_000.0;
-    format!("{rounded:.4}")
+    let clean = if rounded == 0.0 { 0.0 } else { rounded };
+    format!("{clean:.4}")
 }
 
 fn encode_utf16be_pdf_hex(text: &str) -> String {
@@ -343,6 +346,12 @@ pub fn build_documents_pane() -> Result<DocumentsPaneView, String> {
         DecisionState::ReviewRequired => "REVIEW_REQUIRED".to_owned(),
         DecisionState::Abstained => "ABSTAINED".to_owned(),
     };
+
+    if !active_content_quarantined || !scanned_page_abstained {
+        return Err(
+            "hostile PDF quarantine or scanned-page abstention invariant failed".to_owned(),
+        );
+    }
 
     Ok(DocumentsPaneView {
         pdf_document_id: "pdf-glimmer-bilingual-01".to_owned(),
@@ -497,7 +506,7 @@ pub fn build_guideline_snapshot_fhir_summary() -> Result<GuidelineSnapshotFhirVi
     let mut active_store: BTreeMap<String, (&[u8], bool)> = BTreeMap::new();
     active_store.insert(
         "doc-guideline-src-1".to_owned(),
-        (src_bytes.as_slice(), true),
+        (src_bytes.as_slice(), false),
     );
     let rep_full =
         verify_snapshot_reproduction(&snapshot, &active_store).map_err(|e| format!("{e:?}"))?;
@@ -505,10 +514,19 @@ pub fn build_guideline_snapshot_fhir_summary() -> Result<GuidelineSnapshotFhirVi
     let mut revoked_store: BTreeMap<String, (&[u8], bool)> = BTreeMap::new();
     revoked_store.insert(
         "doc-guideline-src-1".to_owned(),
-        (src_bytes.as_slice(), false),
+        (src_bytes.as_slice(), true),
     );
     let rep_revoked =
         verify_snapshot_reproduction(&snapshot, &revoked_store).map_err(|e| format!("{e:?}"))?;
+
+    if !matches!(rep_full, SnapshotReproductionState::FullReproduction { .. })
+        || !matches!(
+            rep_revoked,
+            SnapshotReproductionState::PartialReproduction { .. }
+        )
+    {
+        return Err("snapshot active/revoked reproduction invariant failed".to_owned());
+    }
 
     let state_str = |s: SnapshotReproductionState| match s {
         SnapshotReproductionState::FullReproduction { .. } => "FULL_REPRODUCTION".to_owned(),
@@ -539,6 +557,9 @@ pub fn build_guideline_snapshot_fhir_summary() -> Result<GuidelineSnapshotFhirVi
         Some(FHIR_R4_VERSION),
     )
     .is_err();
+    if !live_blocked {
+        return Err("FHIR live clinical patient refusal gate failed".to_owned());
+    }
 
     Ok(GuidelineSnapshotFhirView {
         active_guideline_ids: eval.active_guideline_ids,
@@ -625,8 +646,13 @@ pub fn build_systematic_review_summary() -> Result<SystematicReviewSummaryView, 
         .iter()
         .map(LiteratureRecord::record_id)
         .collect();
-    if ids.len() < 3 {
-        return Err("unexpected deduplicated record count".to_owned());
+    if ids.len() != 3 || deduped.merges.len() != 1 || deduped.uncertain.len() != 1 {
+        return Err(format!(
+            "unexpected deduplication result: records={} merges={} uncertain={}",
+            ids.len(),
+            deduped.merges.len(),
+            deduped.uncertain.len()
+        ));
     }
     let events = vec![
         ReviewEvent::new(
@@ -669,6 +695,14 @@ pub fn build_systematic_review_summary() -> Result<SystematicReviewSummaryView, 
     let (jsonl, log_digest) = render_review_log_jsonl(&events).map_err(|e| e.to_string())?;
     let replayed = replay_reviews_jsonl(&jsonl).map_err(|e| e.to_string())?;
     let summary = prisma_summary(&ids, &replayed, Some(records.len()));
+    if summary.identified != Some(4)
+        || summary.deduplicated != 3
+        || summary.screened != 3
+        || summary.included != 2
+        || summary.excluded != 1
+    {
+        return Err("PRISMA flow conservation check failed".to_owned());
+    }
 
     let seeds = vec![
         "Randomized trial of veltrixamine in adults with glimmer syndrome".to_owned(),
@@ -801,11 +835,18 @@ pub fn build_analysis_pane() -> Result<AnalysisPaneView, String> {
     )
     .is_err();
 
+    if !duplicate_refused {
+        return Err("duplicate-study pooling refusal gate failed".to_owned());
+    }
+
     let pred = pooled
         .prediction_interval_re
         .ok_or_else(|| "missing prediction interval for k=4".to_owned())?;
 
     let packet = cached_bench_packet()?;
+    if !packet.body.splits.iter().all(|s| s.gate_passed) {
+        return Err("one or more SafeEvidenceBench splits failed gate check".to_owned());
+    }
     let mut bench_splits = Vec::with_capacity(packet.body.splits.len());
     for split in &packet.body.splits {
         let chosen = split
@@ -896,6 +937,9 @@ pub fn verify_pack_broker_sandbox_posture() -> Result<PackBrokerSandboxChecks, S
     let v2 = make_signed_pack("1.1.0", 2);
     let signed_ok = pack_store.admit(v1.clone()).is_ok() && pack_store.admit(v2).is_ok();
     let rollback_refused = pack_store.admit(v1).is_err();
+    if !signed_ok || !rollback_refused {
+        return Err("signed pack admission or anti-rollback invariant failed".to_owned());
+    }
 
     let allowlist = vec![EgressAllowlistEntry {
         host: "packs.safeevidence.example".to_owned(),
@@ -926,6 +970,9 @@ pub fn verify_pack_broker_sandbox_posture() -> Result<PackBrokerSandboxChecks, S
     let broker_locked_denial_verified = locked_out.decision == BrokerDecision::Deny
         && locked_out.reason == BrokerReasonCode::NetworkLocked
         && !locked_out.transport_sent;
+    if !broker_locked_denial_verified {
+        return Err("NetworkLocked broker denial invariant failed".to_owned());
+    }
 
     let preview = build_outbound_query_preview(&req, "Check signed offline pack manifest epoch")
         .map_err(|e| format!("preview build failed: {e:?}"))?;
@@ -943,6 +990,9 @@ pub fn verify_pack_broker_sandbox_posture() -> Result<PackBrokerSandboxChecks, S
     );
     let egress_preview_receipt_verified =
         governed_out.decision == BrokerDecision::Allow && governed_out.transport_sent;
+    if !egress_preview_receipt_verified {
+        return Err("TA-30 egress preview receipt invariant failed".to_owned());
+    }
 
     let plan = if cfg!(windows) {
         OsSandboxPlan::windows_job_object_ready_base()
@@ -971,7 +1021,10 @@ pub fn verify_pack_broker_sandbox_posture() -> Result<PackBrokerSandboxChecks, S
     })
 }
 
-fn build_workstation_bilingual_corpus() -> BilingualCorpus {
+pub fn build_workstation_bilingual_corpus_with_authority(
+    validity_epoch: u64,
+    rights_grant_version: &str,
+) -> BilingualCorpus {
     let lexicon = vec![
         BilingualConcept {
             concept_id: "cond_glimmer".to_owned(),
@@ -1054,8 +1107,8 @@ fn build_workstation_bilingual_corpus() -> BilingualCorpus {
 
     BilingualCorpus {
         description: "Invented bilingual synthetic research corpus (EN + vocalized AR).".to_owned(),
-        validity_epoch: 1,
-        rights_grant_version: "urn:safeevidence:rights:synthetic-owned-1".to_owned(),
+        validity_epoch,
+        rights_grant_version: rights_grant_version.to_owned(),
         arabic_path_promoted: true,
         quality_appraised: false,
         lexicon,
@@ -1063,7 +1116,32 @@ fn build_workstation_bilingual_corpus() -> BilingualCorpus {
     }
 }
 
-pub fn run_bilingual_research_ask(query: &str) -> BilingualAskView {
+#[must_use]
+pub fn bilingual_refusal_view(
+    detected_language: String,
+    outcome: TerminalOutcome,
+    reason: ReasonCode,
+    hybrid_rrf_hit_count: usize,
+) -> BilingualAskView {
+    BilingualAskView {
+        schema_version: 1,
+        fixture_only: true,
+        detected_language,
+        outcome,
+        reason,
+        hybrid_rrf_hit_count,
+        nli_entailment_verified: false,
+        brief: None,
+        proof_id: None,
+        already_committed: false,
+        citations: Vec::new(),
+    }
+}
+
+pub fn evaluate_bilingual_candidate(
+    query: &str,
+    corpus: &BilingualCorpus,
+) -> Result<(String, usize, safeevidence_ask::AskResult), BilingualAskView> {
     let detected_language = if contains_arabic_script(query) {
         "ar".to_owned()
     } else {
@@ -1071,82 +1149,166 @@ pub fn run_bilingual_research_ask(query: &str) -> BilingualAskView {
     };
 
     if query.trim().is_empty() || query.chars().count() > MAX_BILINGUAL_QUERY_SCALARS {
-        return BilingualAskView {
-            schema_version: 1,
-            fixture_only: true,
+        return Err(bilingual_refusal_view(
             detected_language,
-            outcome: TerminalOutcome::Abstain,
-            reason: ReasonCode::EvidenceInsufficient,
-            hybrid_rrf_hit_count: 0,
-            nli_entailment_verified: false,
-            brief: None,
-            citations: Vec::new(),
-        };
+            TerminalOutcome::Abstain,
+            ReasonCode::EvidenceInsufficient,
+            0,
+        ));
     }
 
-    let corpus = build_workstation_bilingual_corpus();
-    let rrf_hit_count = hybrid_retrieve_bilingual(&corpus, query, 10)
-        .map_or(0, |trace| trace.rrf_fused_doc_ids.len());
-    let result = ask_bilingual(query, &corpus);
+    let rrf_hit_count = match hybrid_retrieve_bilingual(corpus, query, 10) {
+        Ok(trace) => trace.rrf_fused_doc_ids.len(),
+        Err(_) => {
+            return Err(bilingual_refusal_view(
+                detected_language,
+                TerminalOutcome::Blocked,
+                ReasonCode::PostVerificationFailed,
+                0,
+            ));
+        }
+    };
+    let result = ask_bilingual(query, corpus);
 
-    let (Some(manifest), Some(brief)) = (result.manifest, result.brief) else {
-        return BilingualAskView {
-            schema_version: 1,
-            fixture_only: true,
+    let (Some(manifest), Some(brief)) = (result.manifest.as_ref(), result.brief.as_ref()) else {
+        return Err(bilingual_refusal_view(
             detected_language,
-            outcome: result.outcome,
-            reason: result.reason,
-            hybrid_rrf_hit_count: rrf_hit_count,
-            nli_entailment_verified: false,
-            brief: None,
-            citations: Vec::new(),
-        };
+            result.outcome,
+            result.reason,
+            rrf_hit_count,
+        ));
     };
 
-    let mut cits = Vec::new();
-    let mut all_entailed = !manifest.claims.is_empty();
+    if brief.contains('%')
+        || brief.to_ascii_lowercase().contains("confidence")
+        || manifest.claims.is_empty()
+    {
+        return Err(bilingual_refusal_view(
+            detected_language,
+            TerminalOutcome::Abstain,
+            ReasonCode::PostVerificationFailed,
+            rrf_hit_count,
+        ));
+    }
+
+    let mut span_count = 0_usize;
+    let mut all_entailed = true;
     for claim in &manifest.claims {
         for span in &claim.spans {
-            if let Some(doc) = corpus.documents.iter().find(|d| d.doc_id == span.source_id) {
-                let nli = verify_bilingual_entailment(&doc.finding, &doc.text)
-                    .map(|v| v.label == NliLabel::Entails)
-                    .unwrap_or(false);
-                all_entailed = all_entailed && nli;
-                cits.push(CitationView {
-                    claim_id: claim.claim_id.clone(),
-                    source_id: span.source_id.clone(),
-                    source_version: span.source_version.clone(),
-                    start_scalar: span.start_scalar,
-                    end_scalar: span.end_scalar,
-                    source_text: doc.text.clone(),
-                });
+            let Some(doc) = corpus.documents.iter().find(|d| d.doc_id == span.source_id) else {
+                all_entailed = false;
+                break;
+            };
+            let text_scalars = doc.text.chars().count();
+            let start = span.start_scalar as usize;
+            let end = span.end_scalar as usize;
+            if start >= end || end > text_scalars {
+                all_entailed = false;
+                break;
             }
+            let cited_slice: String = doc.text.chars().skip(start).take(end - start).collect();
+            if cited_slice.trim().is_empty() || !brief.contains(&cited_slice) {
+                all_entailed = false;
+                break;
+            }
+            let nli = verify_bilingual_entailment(&cited_slice, &doc.text)
+                .map(|v| v.label == NliLabel::Entails)
+                .unwrap_or(false);
+            if !nli {
+                all_entailed = false;
+                break;
+            }
+            span_count += 1;
+        }
+        if !all_entailed {
+            break;
         }
     }
 
-    if cits.is_empty() || !all_entailed {
-        BilingualAskView {
-            schema_version: 1,
-            fixture_only: true,
+    if span_count == 0 || !all_entailed {
+        return Err(bilingual_refusal_view(
             detected_language,
-            outcome: TerminalOutcome::Abstain,
-            reason: ReasonCode::PostVerificationFailed,
-            hybrid_rrf_hit_count: rrf_hit_count,
-            nli_entailment_verified: false,
-            brief: None,
-            citations: Vec::new(),
-        }
-    } else {
-        BilingualAskView {
-            schema_version: 1,
-            fixture_only: true,
-            detected_language,
-            outcome: result.outcome,
-            reason: result.reason,
-            hybrid_rrf_hit_count: rrf_hit_count,
-            nli_entailment_verified: all_entailed,
-            brief: Some(brief),
-            citations: cits,
-        }
+            TerminalOutcome::Abstain,
+            ReasonCode::PostVerificationFailed,
+            rrf_hit_count,
+        ));
+    }
+
+    Ok((detected_language, rrf_hit_count, result))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fmt4_normalizes_negative_zero() {
+        assert_eq!(fmt4(-0.00001), "0.0000");
+        assert_eq!(fmt4(-0.0), "0.0000");
+        assert_eq!(fmt4(0.412), "0.4120");
+    }
+
+    #[test]
+    fn workstation_subsystem_builders_satisfy_invariants() {
+        let docs = build_documents_pane().expect("documents pane");
+        assert_eq!(docs.page_count, 2);
+        assert!(docs.active_content_quarantined);
+        assert!(docs.scanned_page_abstained);
+        assert_eq!(docs.safe_ocr_checks[0].decision_state, "VERIFIED_AUTO");
+        assert_eq!(docs.safe_ocr_checks[1].decision_state, "ABSTAINED");
+
+        let gf = build_guideline_snapshot_fhir_summary().expect("guidelines & fhir");
+        assert_eq!(gf.snapshot_active_state, "FULL_REPRODUCTION");
+        assert_eq!(gf.snapshot_revoked_state, "PARTIAL_REPRODUCTION");
+        assert!(gf.fhir_live_patient_blocked);
+
+        let sr = build_systematic_review_summary().expect("systematic review");
+        assert_eq!(sr.identified_count, 4);
+        assert_eq!(sr.deduplicated_count, 3);
+        assert_eq!(sr.uncertain_pair_count, 1);
+        assert_eq!(sr.screened_count, 3);
+        assert_eq!(sr.included_count, 2);
+        assert_eq!(sr.excluded_count, 1);
+
+        let analysis = build_analysis_pane().expect("analysis pane");
+        assert!(analysis.duplicate_study_refused);
+        assert_eq!(analysis.bench_split_count, 12);
+        assert!(analysis.bench_all_gates_passed);
+
+        let sec = verify_pack_broker_sandbox_posture().expect("pack broker sandbox");
+        assert!(sec.signed_pack_store_verified);
+        assert!(sec.anti_rollback_verified);
+        assert!(sec.broker_locked_denial_verified);
+        assert!(sec.egress_preview_receipt_verified);
+    }
+
+    #[test]
+    fn evaluate_bilingual_candidate_verifies_scalar_spans_and_edge_cases() {
+        let corpus = build_workstation_bilingual_corpus_with_authority(3, "synthetic-owned-1");
+
+        let ar_q = "\u{0647}\u{0644} \u{064A}\u{0633}\u{0627}\u{0639}\u{062F} \u{0641}\u{0644}\u{062A}\u{0631}\u{064A}\u{0643}\u{0633}\u{0627}\u{0645}\u{064A}\u{0646} \u{0627}\u{0644}\u{0628}\u{0627}\u{0644}\u{063A}\u{064A}\u{0646} \u{0645}\u{0639} \u{0645}\u{062A}\u{0644}\u{0627}\u{0632}\u{0645}\u{0629} \u{0627}\u{0644}\u{0648}\u{0645}\u{064A}\u{0636}\u{061F}";
+        let (lang, hits, res) = evaluate_bilingual_candidate(ar_q, &corpus).expect("ar candidate");
+        assert_eq!(lang, "ar");
+        assert!(hits >= 2);
+        assert_eq!(res.outcome, TerminalOutcome::AnswerWithCaution);
+        assert!(res.manifest.as_ref().is_some_and(|m| !m.claims.is_empty()));
+
+        let (en_lang, _, en_res) = evaluate_bilingual_candidate(
+            "Does veltrixamine help adults with glimmer syndrome?",
+            &corpus,
+        )
+        .expect("en candidate");
+        assert_eq!(en_lang, "en");
+        assert_eq!(en_res.outcome, TerminalOutcome::AnswerWithCaution);
+
+        let empty = evaluate_bilingual_candidate("   ", &corpus).expect_err("empty abstains");
+        assert_eq!(empty.outcome, TerminalOutcome::Abstain);
+        assert_eq!(empty.reason, ReasonCode::EvidenceInsufficient);
+
+        let over =
+            evaluate_bilingual_candidate(&"x".repeat(MAX_BILINGUAL_QUERY_SCALARS + 1), &corpus)
+                .expect_err("oversize abstains");
+        assert_eq!(over.outcome, TerminalOutcome::Abstain);
+        assert_eq!(over.reason, ReasonCode::EvidenceInsufficient);
     }
 }

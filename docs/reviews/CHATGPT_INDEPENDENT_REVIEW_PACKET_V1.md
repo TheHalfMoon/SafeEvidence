@@ -4,12 +4,13 @@
 - **Canonical Branch:** `main` (`Apache-2.0` for SafeEvidence-owned code)
 - **Intended Use Scope (`ADR-0003`):** `RESEARCH_WORKSTATION_NON_CLINICAL_V1` — Local-first bilingual (`EN`/`AR`) research and evidence-analysis workstation. **Not a medical device, not authorized for clinical patient care, and never ingests real PHI in V1.**
 - **Governing Contracts & Decisions:**
-  - `docs/foundation/P00_DECISION_ASSURANCE_CONTRACT.md`
+  - `docs/P00_DECISION_ASSURANCE_CONTRACT.md`
+  - `docs/P00_PROOF_ADMISSION_CONTRACT.md`
   - `docs/plan/PLAN_AMENDMENT_V1_7.md`
-  - `docs/adr/0001-permanently-remove-dal-clean-room-eval-metrics.md`
+  - `docs/adr/0001-permanently-remove-dal-and-adopt-clean-room-calibration-math.md`
   - `docs/adr/0002-ai-assisted-security-qualification-framework.md`
-  - `docs/adr/0003-v1-research-workstation-intended-use-charter.md`
-  - `docs/adr/0004-public-license-admissions-and-zero-cost-release-boundary.md`
+  - `docs/adr/0003-v1-research-workstation-scope-and-automated-scientific-evaluation.md`
+  - `docs/adr/0004-public-license-source-admission-and-zero-cost-governance-simplification.md`
   - `SECURITY.md`
 
 ---
@@ -21,7 +22,7 @@ Every auditor must verify that no source file, UI screen, release manifest, or d
 | Qualification Axis | V1 Value | Mandatory Boundary |
 |---|---|---|
 | `COMPLETED_ENGINEERING` | `TRUE` | All authorized V1.7 engineering waves (`PR #91`–`#102` + `PR #43`) implemented, tested, and integrated |
-| `INDEPENDENTLY_VERIFIED_ENGINEERING` | `TRUE` | Exact-head multi-agent reviews (Google EGM Goldfish, Alibaba `ocr v1.14.4` delegate, PStack `/ps-review`, zero-context subagent) + 15/15 cross-OS PR checks + 7/7 post-merge `main` workflows |
+| `INDEPENDENTLY_VERIFIED_ENGINEERING` | `TRUE` | Exact-head multi-agent reviews (Google EGM Goldfish, Alibaba `ocr v1.14.9` delegate, PStack `/ps-review`, zero-context subagent) + cross-OS CI checks (`15/15` PR checks + `7/7` post-merge `main` workflows verified through `PR #101`; `PR #102` pending CI) |
 | `AI_ASSISTED_SECURITY_QUALIFICATION` | `TRUE` | Adversarial, property/fuzz, supply-chain, capability, CSP, socket/trace, and post-kill residue suites active (`ADR-0002`) |
 | `AUTOMATED_SCIENTIFIC_EVALUATION` | `TRUE` | Deterministic 12-split `SafeEvidenceBench` (`d783d07f357b43ce781cec018cc0e9f780df201a8dfc34e4298e84e0c126be11`) + `bench/scifact` + `bench/evidence_inference` (`ADR-0003`) |
 | `HUMAN_INDEPENDENT_SECURITY_REVIEW` | **`FALSE`** | Internal human review gate superseded per `ADR-0002`; never represent AI review as human security sign-off |
@@ -58,8 +59,8 @@ Every auditor must verify that no source file, UI screen, release manifest, or d
 When submitting this repository or diff to ChatGPT (`o3` / `GPT-5` Pro) for independent audit, run the following six hostile verification passes:
 
 1. **Pass 1 — P00 Assurance & Commit-Before-Display Integrity:**
-   - Inspect `product/apps/desktop/src-tauri/src/ask_command.rs`, `product/crates/safeevidence-proofstore/src/lib.rs`, and `product/crates/safeevidence-contracts/src/guideline.rs`.
-   - Verify no assured Ask brief can reach the UI unless `ProofStore::read` returns `ProofState::Committed`, `CommitUnknown` reconciles safely, `EvidenceSnapshot` rejects uncommitted manifests and binds all authority-bearing fields, and zero `%` / `percent` / `confidence` strings appear on any EN or AR surface.
+   - Inspect `product/apps/desktop/src-tauri/src/{ask_command.rs,workstation_v1.rs}`, `product/crates/safeevidence-proofstore/src/lib.rs`, and `product/crates/safeevidence-contracts/src/guideline.rs`.
+   - Verify no assured Ask or bilingual research brief (`ask_question` and `bilingual_research_ask`) can reach the UI unless `ProofStore::read` returns `ProofState::Committed`, `CommitUnknown` reconciles safely, `EvidenceSnapshot` rejects uncommitted manifests and binds all authority-bearing fields, active vs revoked reproduction reports `FULL_REPRODUCTION / PARTIAL_REPRODUCTION`, and zero `%` / `percent` / `confidence` strings appear on any EN or AR surface.
 2. **Pass 2 — Cryptographic Domain Separation, Vault Custody & Plaintext Residue:**
    - Inspect `product/crates/safeevidence-vault/src/`, `product/apps/desktop/src-tauri/src/custody.rs`, and `product/apps/desktop/e2e/ask_checks.mjs`.
    - Verify `SAFEVD/` domain separation, pre-open SQLCipher `-wal` page-size check, single-instance lock enforcement on `enroll_recovery`/`recover_store_key`, and post-kill zero plaintext markers across `dataDir`, `webview`, and `Crashpad`.
