@@ -16,6 +16,17 @@ import {
   parseBilingualAskView,
   parseWorkstationOverview,
 } from "./workstation-types";
+import { RequestLane, runLatest } from "./request-lane";
+
+type Lanes = { ask: RequestLane; bilingual: RequestLane; confirm: RequestLane };
+
+function createLanes(
+  onAsk: (pending: boolean) => void,
+  onBilingual: (pending: boolean) => void,
+  onConfirm: (pending: boolean) => void,
+): Lanes {
+  return { ask: new RequestLane(onAsk), bilingual: new RequestLane(onBilingual), confirm: new RequestLane(onConfirm) };
+}
 
 const EXAMPLE = "Does veltrixamine help adults with glimmer syndrome?";
 const BILINGUAL_EXAMPLE =
@@ -1002,9 +1013,9 @@ export function App() {
   const [tabVisit, setTabVisit] = useState(0);
   const [fetchedVisit, setFetchedVisit] = useState(0);
   const [confirmBusy, setConfirmBusy] = useState(false);
-  // Only the newest request may fill the view, so a late reply cannot overwrite it.
-  const latest = useRef(0);
-  const confirmLatest = useRef(0);
+  // One lane per request kind: each has its own pending flag, and only its newest request may
+  // apply a result, so a late reply cannot overwrite a newer one or disable another button.
+  const lanes = useRef<Lanes>(createLanes(setBusy, setBilingualBusy, setConfirmBusy));
   const tabRefs = useRef<Record<WorkstationTab, HTMLButtonElement | null>>({
     ask: null,
     documents: null,
@@ -1020,6 +1031,18 @@ export function App() {
     document.documentElement.lang = locale;
     document.documentElement.dir = dir;
   }, [locale, dir]);
+
+  // Each mount gets fresh lanes, and unmount drops every reply still in flight. StrictMode's
+  // development remount therefore gets live lanes rather than the disposed ones.
+  useEffect(() => {
+    const mounted = createLanes(setBusy, setBilingualBusy, setConfirmBusy);
+    lanes.current = mounted;
+    return () => {
+      mounted.ask.dispose();
+      mounted.bilingual.dispose();
+      mounted.confirm.dispose();
+    };
+  }, []);
 
   useEffect(() => {
     // Acknowledges this visit, so the panel is busy from the click's own render until here.
@@ -1052,53 +1075,44 @@ export function App() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const request = ++latest.current;
-    setBusy(true);
+    const { ask, bilingual } = lanes.current;
+    // A new Ask clears the bilingual result, so a bilingual reply still in flight is dropped too.
+    bilingual.invalidate();
     setAsked(question);
     setView(null);
     setSelected(null);
     setBilingualView(null);
     setBilingualSelected(null);
     setFailure(null);
-    try {
-      const response = parseAskView(await invoke("ask_question", { question }));
-      if (request === latest.current) setView(response);
-    } catch (error) {
-      if (request === latest.current) setFailure(String(error));
-    } finally {
-      if (request === latest.current) setBusy(false);
-    }
+    await runLatest(
+      ask,
+      async () => parseAskView(await invoke("ask_question", { question })),
+      setView,
+      (error) => setFailure(String(error)),
+    );
   }
 
   async function submitBilingual() {
-    const request = ++latest.current;
-    setBilingualBusy(true);
     setSelected(null);
     setBilingualView(null);
     setBilingualSelected(null);
     setFailure(null);
-    try {
-      const raw = await invoke("bilingual_research_ask", { query: bilingualQuery });
-      if (request === latest.current) setBilingualView(parseBilingualAskView(raw));
-    } catch (error) {
-      if (request === latest.current) setFailure(String(error));
-    } finally {
-      if (request === latest.current) setBilingualBusy(false);
-    }
+    await runLatest(
+      lanes.current.bilingual,
+      async () => parseBilingualAskView(await invoke("bilingual_research_ask", { query: bilingualQuery })),
+      setBilingualView,
+      (error) => setFailure(String(error)),
+    );
   }
 
   async function confirmItem(itemId: string) {
-    const request = ++confirmLatest.current;
-    setConfirmBusy(true);
     setOverviewError(null);
-    try {
-      const raw = await invoke("confirm_review_item", { itemId });
-      if (request === confirmLatest.current) setOverview(parseWorkstationOverview(raw));
-    } catch (error) {
-      if (request === confirmLatest.current) setOverviewError(String(error));
-    } finally {
-      if (request === confirmLatest.current) setConfirmBusy(false);
-    }
+    await runLatest(
+      lanes.current.confirm,
+      async () => parseWorkstationOverview(await invoke("confirm_review_item", { itemId })),
+      setOverview,
+      (error) => setOverviewError(String(error)),
+    );
   }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, current: WorkstationTab) {
