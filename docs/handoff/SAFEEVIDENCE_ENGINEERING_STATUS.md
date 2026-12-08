@@ -3,7 +3,7 @@
 Status: `V1_RESEARCH_WORKSTATION_ENGINEERING_COMPLETE` (`plan-v1.7` Founder Directive Enacted; 7-Axis Qualification Model)
 Repository: `https://github.com/TheHalfMoon/SafeEvidence`
 Canonical branch: `main`
-Verified `main` SHA: `ba1db09b01b3f74e682c1ac0f2a217e99954db55` (PRs #91–#101 and PR #43 merged; Issues #3, #4, #5, #17 reconciled), finalized by Wave 5 (`PR #102` on `safeevidence/wave5-bilingual-workstation-v1-qualification-20261127`)
+Verified `main` SHA: `0484bb608febfac09d67fa513675b07c4411034f` (merge of Wave 5 `PR #102`, reviewed head `94ed14b7`; `15/15` PR checks and `7/7` post-merge `main` workflows `success`, run IDs in `SAFEEVIDENCE_FINAL_QUALIFICATION.md` §7)
 Authorized development workstation: Windows 11 PC (`C:\Users\Shehr\.gemini\antigravity\scratch\SafeEvidence`) under explicit user override (`"use this pc , dont use mac"`), paired with hosted Ubuntu, Windows, and macOS GitHub Actions checks.
 
 Status labels below follow the 7 separated `plan-v1.7` qualification axes and never imply `ACTUAL_CLINICAL_VALIDATION`, `ACTUAL_REGULATORY_AUTHORIZATION`, `HUMAN_INDEPENDENT_SECURITY_REVIEW`, or `OS_CA_CODE_SIGNED`.
@@ -15,7 +15,7 @@ Status labels below follow the 7 separated `plan-v1.7` qualification axes and ne
 | Qualification Axis | Value | Scope & Authority Boundary |
 |---|---|---|
 | `COMPLETED_ENGINEERING` | `V1_RESEARCH_WORKSTATION_COMPLETE` | PRs `#91`–`#101` (`ba1db09b`) and `PR #43` (`3dda4794`) merged; Wave 5 (`PR #102`) delivers the interactive 6-workspace bilingual (`EN`/`AR`) desktop research workstation (`ask`, `documents`, `evidence`, `review`, `analysis`, `privacy`), live `bilingual_research_ask` & `confirm_review_item` native commands, `23/23` Windows WebView2 & `22/22` Ubuntu WebKitGTK E2E checks, and `CHATGPT_INDEPENDENT_REVIEW_PACKET_V1.md` |
-| `INDEPENDENTLY_VERIFIED_ENGINEERING` | `VERIFIED_THROUGH_PR_101_PLUS_WAVE5_EXACT_HEAD_PANEL` | Multi-agent independent reviews (Google EGM Goldfish, `ocr v1.14.9` delegate, PStack `/ps-review`, zero-context subagents, and ChatGPT audit packet) + `15/15` PR checks & `7/7` post-merge `main` workflows through PR `#101` (`PR #102` pending hosted CI) |
+| `INDEPENDENTLY_VERIFIED_ENGINEERING` | `VERIFIED_THROUGH_PR_102` | Multi-agent AI reviews (Google EGM, `ocr v1.14.9` delegate, PStack `/ps-review`) at exact head `94ed14b7` + `15/15` PR checks + `7/7` post-merge `main` workflows on `0484bb60` |
 | `AI_ASSISTED_SECURITY_QUALIFICATION` | `ACTIVE` (`HUMAN_INDEPENDENT_SECURITY_REVIEW = FALSE`) | Governed by `ADR-0002` (`AI_ASSISTED_SECURITY_QUALIFICATION_FRAMEWORK_2026-11-27.md`) and `SECURITY.md` (`PR #43`); mandatory internal human review superseded while truthfully preserving `HUMAN_INDEPENDENT_SECURITY_REVIEW = FALSE` |
 | `AUTOMATED_SCIENTIFIC_EVALUATION` | `ACTIVE` (`12/12` splits `PASS`) | Governed by `ADR-0003` (`V1_RESEARCH_INTENDED_USE_CHARTER_2026-11-27.md`); deterministic `SafeEvidenceBench` across retrieval, bilingual parity, perturbation, study independence, extraction, prompt injection, `TA-13` calibration/AURC/ECE, `TA-15` native PDF + SafeOCR, `TA-09` hybrid bilingual RRF + NLI, `TA-16` PRISMA + ASReview, and `TA-18` meta-analysis pooling |
 | `RESEARCH_RELEASE_QUALIFICATION` | `STAGING_AND_7AXIS_VERIFIER_ACTIVE` (`OS_CA_CODE_SIGNED = FALSE`) | Governed by `ADR-0003` & `ADR-0004`; `UnsignedStagingManifest` + `ResearchReleaseManifest` (`safeevidence-release/src/staging.rs`) enforce zero-cost unsigned research boundaries (`EXT-05` preserved) |

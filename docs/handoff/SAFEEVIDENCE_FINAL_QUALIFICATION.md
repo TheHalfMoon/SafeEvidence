@@ -5,7 +5,7 @@ Date: `2026-11-27`
 Repository: `https://github.com/TheHalfMoon/SafeEvidence` (`Apache-2.0` for SafeEvidence-owned code)
 Canonical branch: `main`
 Recovered baseline SHA: `5ccecd7688f1d10fa8474a697d6b6670d8eafec8` (`2026-11-09`)
-Verified `main` SHA: `ba1db09b01b3f74e682c1ac0f2a217e99954db55` (`2026-11-27`, PRs `#91`–`#101` & `PR #43` merged; `15/15` PR checks `PASS`), finalized by Wave 5 (`PR #102` on `safeevidence/wave5-bilingual-workstation-v1-qualification-20261127`)
+Verified `main` SHA: `0484bb608febfac09d67fa513675b07c4411034f` (`2026-12-07`, merge of Wave 5 `PR #102`, reviewed head `94ed14b799a00baed0fbbce0564c41fac9eefcd1`; `15/15` PR checks and `7/7` post-merge `main` workflows `success`)
 Authorized development workstation: Windows 11 PC (`C:\Users\Shehr\.gemini\antigravity\scratch\SafeEvidence`) under explicit user override (`"use this pc , dont use mac"`), paired with hosted Ubuntu, Windows, and macOS GitHub Actions checks.
 
 ---
@@ -25,7 +25,7 @@ Under the 2026-11-27 Founder Directive (`docs/plan/PLAN_AMENDMENT_V1_7.md`, `ADR
 | Qualification Axis | Status | Governing Authority & Boundary |
 |---|---|---|
 | `COMPLETED_ENGINEERING` | `V1_RESEARCH_WORKSTATION_COMPLETE` | PRs `#91`–`#101` (`ba1db09b`) and `PR #43` (`3dda4794`) merged; Wave 5 (`PR #102`) completes the interactive 6-workspace bilingual (`EN`/`AR`) desktop workstation, `23/23` Win & `22/22` Linux E2E checks, and `CHATGPT_INDEPENDENT_REVIEW_PACKET_V1.md` |
-| `INDEPENDENTLY_VERIFIED_ENGINEERING` | `VERIFIED_THROUGH_PR_101_PLUS_WAVE5_EXACT_HEAD_PANEL` | Multi-agent independent reviews + `15/15` PR checks & `7/7` post-merge `main` workflows through PR `#101` (`PR #102` pending hosted CI) |
+| `INDEPENDENTLY_VERIFIED_ENGINEERING` | `VERIFIED_THROUGH_PR_102` | Multi-agent AI reviews at exact head `94ed14b7` + `15/15` PR checks + `7/7` post-merge `main` workflows on `0484bb60` (§7) |
 | `AI_ASSISTED_SECURITY_QUALIFICATION` | `ACTIVE` (`HUMAN_INDEPENDENT_SECURITY_REVIEW = FALSE`) | `docs/decisions/AI_ASSISTED_SECURITY_QUALIFICATION_FRAMEWORK_2026-11-27.md` (`ADR-0002`), `SECURITY.md` (`PR #43`), and `docs/reviews/CHATGPT_INDEPENDENT_REVIEW_PACKET_V1.md` |
 | `AUTOMATED_SCIENTIFIC_EVALUATION` | `ACTIVE` (`12/12` splits `PASS`, `d783d07f...`) | `docs/decisions/V1_RESEARCH_INTENDED_USE_CHARTER_2026-11-27.md` (`ADR-0003`) |
 | `RESEARCH_RELEASE_QUALIFICATION` | `STAGING_AND_7AXIS_VERIFIER_ACTIVE` (`OS_CA_CODE_SIGNED = FALSE`) | `safeevidence-release/src/staging.rs` (`UnsignedStagingManifest` + `ResearchReleaseManifest`; `ADR-0003`, `ADR-0004`) |
@@ -50,7 +50,7 @@ Under the 2026-11-27 Founder Directive (`docs/plan/PLAN_AMENDMENT_V1_7.md`, `ADR
 | [#43](https://github.com/TheHalfMoon/SafeEvidence/pull/43) | **Wave 2: Security Policy (`SECURITY.md`) & GitHub Governance Reconciliation (`#3`, `#4`, `#5`, `#17`)** | `7fd024189d187e641cb562129d2bd858a7609e6f` | `3dda47947cffa9c0231f79133a5eea36e6792e4b` | `15/15 PASS` (+ `7/7` post-merge) |
 | [#100](https://github.com/TheHalfMoon/SafeEvidence/pull/100) | **Wave 3: Cross-OS Sandbox (`T10`), Network Broker (`T05`), Signed Pack Store (`T07`), Native PDF & SafeOCR (`T16`), FHIR R4 (`T09`) & 9-Split SafeEvidenceBench** | `6fbd47439c11e928628326daeb380a010df141be` | `a55ebf8b5a5e680105e42be68c9dc514ff258187` | `15/15 PASS` (+ `7/7` post-merge) |
 | [#101](https://github.com/TheHalfMoon/SafeEvidence/pull/101) | **Wave 4: Hybrid Bilingual Retrieval, NLI/Guidelines/Snapshots, Systematic Review (`T15`+`T18`), Meta-Analysis (`T19`), `SciFact`/`Evidence Inference` Harnesses & 12-Split SafeEvidenceBench** | `803916d72a1d8ac0db763e26937f1c6f6746adc8` | `ba1db09b01b3f74e682c1ac0f2a217e99954db55` | `15/15 PASS` (+ `7/7` post-merge) |
-| [#102](https://github.com/TheHalfMoon/SafeEvidence/pull/102) | **Wave 5: Interactive 6-Workspace Bilingual (`EN`/`AR` + `RTL`) Desktop Research Workstation, `23/23` Win & `22/22` Linux E2E, ChatGPT Independent Review Packet & Final Qualification Reconciliation** | `(recorded on branch)` | `(pending merge to main)` | `pending 15/15 exact-head PR checks` |
+| [#102](https://github.com/TheHalfMoon/SafeEvidence/pull/102) | **Wave 5: Interactive 6-Workspace Bilingual (`EN`/`AR` + `RTL`) Desktop Research Workstation, `23/23` Win & `22/22` Linux E2E, ChatGPT Independent Review Packet & Final Qualification Reconciliation** | `94ed14b799a00baed0fbbce0564c41fac9eefcd1` | `0484bb608febfac09d67fa513675b07c4411034f` | `15/15 PASS` (+ `7/7` post-merge) |
 
 ---
 
@@ -143,3 +143,35 @@ node e2e/ask_e2e.mjs "<target-dir>/debug/safeevidence-desktop.exe"
    - Private `DAL` (`T14`) is **permanently removed** and banned (`ADR-0001`).
    - Paid OS CA code-signing certificates (`EXT-05`, `OS_CA_CODE_SIGNED = FALSE`) and external neural weight distribution (`EXT-07`) remain optional outside zero-cost V1 research release qualification.
 4. **[Issue #17](https://github.com/TheHalfMoon/SafeEvidence/issues/17) & [PR #43](https://github.com/TheHalfMoon/SafeEvidence/pull/43) (`EXT-06`, `ADR-0002`):** Internal mandatory human review is superseded by `AI_ASSISTED_SECURITY_QUALIFICATION` while truthfully recording `HUMAN_INDEPENDENT_SECURITY_REVIEW = FALSE`.
+
+---
+
+## 7. Wave 5 (`PR #102`) Merge and Post-Merge Evidence
+
+- **Merge commit on `main`:** `0484bb608febfac09d67fa513675b07c4411034f` (`2026-12-07`).
+- **Reviewed PR head:** `94ed14b799a00baed0fbbce0564c41fac9eefcd1`. Both AI review panels (Google EGM `egm-design`; security, governance and PStack `/ps-review` verifier) returned `PASS` with `0` blocking findings on this exact head. Alibaba `ocr v1.14.9` delegated review covered `18/18` reviewable files.
+- **PR checks:** `15/15` passed on the reviewed head, including Windows and Ubuntu desktop end-to-end and the strict loopback port-80 privacy probe.
+- **Post-merge `main` workflows on `0484bb60` (all `success`):**
+
+| Workflow | Run ID |
+|---|---|
+| P00 Foundation Documentation | [47747209236](https://github.com/TheHalfMoon/SafeEvidence/actions/runs/47747209236) |
+| P01 Pre-entry Documentary Guard | [47747209124](https://github.com/TheHalfMoon/SafeEvidence/actions/runs/47747209124) |
+| G01a Synthetic Reproducibility | [47747209438](https://github.com/TheHalfMoon/SafeEvidence/actions/runs/47747209438) |
+| Product Workspace | [47747209216](https://github.com/TheHalfMoon/SafeEvidence/actions/runs/47747209216) |
+| Desktop Shell | [47747209262](https://github.com/TheHalfMoon/SafeEvidence/actions/runs/47747209262) |
+| Desktop End-to-End | [47747209481](https://github.com/TheHalfMoon/SafeEvidence/actions/runs/47747209481) |
+| Desktop End-to-End Linux | [47747209178](https://github.com/TheHalfMoon/SafeEvidence/actions/runs/47747209178) |
+
+- **Local evidence (Windows 11):** frontend `20/20`, desktop Rust `51/51`, live WebView2 E2E `23/23`, governance `210/210`, `TA-02` SBOM `619` components, `SafeEvidenceBench` output SHA-256 `d783d07f357b43ce781cec018cc0e9f780df201a8dfc34e4298e84e0c126be11` (`12/12` splits).
+- **Defects found by hosted CI and fixed before merge:** yanked `pin-project-lite 0.2.17` replaced by `0.2.19` in both lockfiles (`ADM-0010`/`ADM-0011` re-pinned); a `workstation_overview` IPC request left in flight at the E2E forced kill reached loopback port 80 (body `{}`, no user text) and is now settled before the kill. The probe was not weakened.
+- **Carried forward and fixed in Wave 6:** the shared Ask/bilingual request counter could leave a superseded submit button disabled (fails safe; never displayed stale or uncommitted data). Wave 6 replaces it with independent per-request lanes.
+
+### Unresolved external requirements (not engineering-actionable)
+
+| Requirement | State | Owner action |
+|---|---|---|
+| `HUMAN_INDEPENDENT_SECURITY_REVIEW` | `FALSE` | Commission an independent human security review (`EXT-06`). |
+| `OS_CA_CODE_SIGNED` | `FALSE` | Obtain OS CA code-signing certificates (paid; `EXT-05`). |
+| `ACTUAL_CLINICAL_VALIDATION` | `FALSE` | Clinician-adjudicated validation under an Issue #4 clinical charter (`EXT-03`). |
+| `ACTUAL_REGULATORY_AUTHORIZATION` | `FALSE` | Regulatory clearance by a competent authority (`EXT-09`). |
